@@ -46,7 +46,9 @@ export function RewardsPage() {
   }
 
   return <section className="space-y-6">
-    <h1 className="text-3xl font-bold">Coin rewards</h1>
+    <h1 className="flex items-center gap-3 text-3xl font-bold">
+      <img src="/mint-coin.svg" className="size-11" alt="" />Mint Coin rewards
+    </h1>
     {error && <p role="alert">{error}</p>}
     <form onSubmit={publish} className="flex flex-wrap gap-3 rounded-2xl bg-primary/10 p-5">
       <input className={field} name="title" maxLength={100} placeholder="Task instructions" required />
@@ -54,7 +56,7 @@ export function RewardsPage() {
         <option value="manual">Review proof</option><option value="ad">Rewarded ad</option>
       </select>
       <input className={field} name="url" type="url" placeholder="Optional HTTPS link" />
-      <input className={field + ' w-32'} name="coins" type="number" placeholder="Coins" min={1} max={1000000} required />
+      <input className={field + ' w-32'} name="coins" type="number" placeholder="Mint Coins" min={1} max={1000000} required />
       <button className={button} disabled={busy}>Publish task</button>
     </form>
     <h2 className="text-xl font-bold">Tasks</h2>
@@ -64,7 +66,7 @@ export function RewardsPage() {
         void update('tasks/' + task._id, { coins: new FormData(event.currentTarget).get('coins') }, 'PATCH');
       }}>
       <span className="flex-1">{task.title} ({task.kind})</span>
-      <label>Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}
+      <label className="flex items-center gap-2"><img src="/mint-coin.svg" className="size-6" alt="" />Mint Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}
         type="number" min={1} max={1000000} required /></label>
       <button className={button} disabled={busy}>Save</button>
       <button type="button" disabled={busy} className={field}
@@ -74,7 +76,8 @@ export function RewardsPage() {
     <button className={field} disabled={busy} onClick={() => update()}>Refresh queue</button>
     {data?.claims.length === 0 && <p>No pending submissions.</p>}
     {data?.claims.map(claim => <article key={claim._id} className="space-y-3 rounded-xl border border-ink/10 p-4">
-      <strong>{claim.taskId.title} (+{claim.coins} coins)</strong>
+      <strong className="flex items-center gap-2">{claim.taskId.title}
+        <img src="/mint-coin.svg" className="size-6" alt="" />+{claim.coins} Mint Coins</strong>
       <p className="break-all">{claim.proof}</p>
       <button className={button} disabled={busy} onClick={() => update('review', { claimId: claim._id, approve: true })}>Approve</button>
       <button className={field + ' ml-3'} disabled={busy} onClick={() => update('review', { claimId: claim._id, approve: false })}>Reject</button>
