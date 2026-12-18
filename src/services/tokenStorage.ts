@@ -1,43 +1,36 @@
 import type { AdminSession } from '../types/admin';
 
-const SESSION_KEY = 'mint-stories-admin-session';
+let activeSession: AdminSession | null = null;
 
-/** Reads a still-valid admin session from local storage. */
+// Discard persisted credentials from previous versions without reading them.
+try {
+  window.localStorage.removeItem('mint-stories-admin-session');
+} catch {
+  // Browsers with disabled storage can still use an in-memory session.
+}
+
+// Only use credentials issued during this page lifecycle.
 export function readStoredSession(): AdminSession | null {
-  const rawValue = window.localStorage.getItem(SESSION_KEY);
-  if (!rawValue) return null;
-
-  try {
-    const session = JSON.parse(rawValue) as AdminSession;
-    if (!session.accessToken || isTokenExpired(session.accessToken)) {
-      clearStoredSession();
-      return null;
-    }
-    return session;
-  } catch {
-    clearStoredSession();
-    return null;
-  }
+  if (activeSession && isTokenExpired(activeSession.accessToken)) clearStoredSession();
+  return activeSession;
 }
 
-/** Persists the authenticated admin session for page reloads. */
+// Keep administrator tokens out of persistent browser storage.
 export function writeStoredSession(session: AdminSession): void {
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  activeSession = session;
 }
 
-/** Removes the saved token and admin identity on logout or expiry. */
+// Drop the token on logout or expiry.
 export function clearStoredSession(): void {
-  window.localStorage.removeItem(SESSION_KEY);
+  activeSession = null;
 }
 
-/** Checks the token expiry claim without trusting local storage metadata. */
+// Check expiry locally while the server verifies the token and admin role.
 export function isTokenExpired(token: string): boolean {
   try {
-    const payloadPart = token.split('.')[1];
-    if (!payloadPart) return true;
-    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(window.atob(base64)) as { exp?: number };
-    return !payload.exp || payload.exp * 1000 <= Date.now();
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(window.atob(base64));
+    return !Number.isFinite(exp) || exp * 1000 <= Date.now();
   } catch {
     return true;
   }

@@ -1,4 +1,5 @@
 import { RewardsPage } from './pages/RewardsPage';
+import { SupportPage } from './pages/SupportPage';
 import { DramasPage } from './pages/DramasPage';
 import { DramaEditorPage } from './pages/DramaEditorPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -28,6 +29,7 @@ export function AppRouter() {
             <Route path="dramas/:dramaId/episodes/new" element={<EpisodesPage upload />} />
             <Route path="dramas/:dramaId/episodes/:episodeId/edit" element={<EpisodesPage upload />} />
             <Route path="rewards" element={<RewardsPage />} />
+            <Route path="support" element={<SupportPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

@@ -41,12 +41,12 @@ function DashboardReports({ range }: { range: string }) {
   );
 }
 
-// Default to the last seven complete UTC days.
+// Default to the seven UTC days including today.
 export function DashboardPage() {
   const { dramaId } = useParams();
   const [now] = useState(Date.now);
-  const from = utcDate(now - 7 * dayMilliseconds);
-  const through = utcDate(now - dayMilliseconds);
+  const from = utcDate(now - 6 * dayMilliseconds);
+  const through = utcDate(now);
   const [range, setRange] = useState(reportRange(from, through));
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');

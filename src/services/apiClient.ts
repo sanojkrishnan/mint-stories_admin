@@ -26,6 +26,12 @@ export class ApiClientError extends Error {
 
 /** Sends a JSON API request and handles expired admin credentials consistently. */
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const destination = new URL(API_BASE_URL, window.location.origin);
+  if ((import.meta.env.PROD && (window.location.protocol !== 'https:' || destination.protocol !== 'https:')) ||
+      destination.username || destination.password || destination.search || destination.hash ||
+      !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+    throw new ApiClientError('Invalid API destination.', 0);
+  }
   const headers = new Headers(init.headers);
   const session = readStoredSession();
   if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
@@ -33,7 +39,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers, redirect: 'error', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
   const envelope = await readEnvelope<T>(response);
   if (response.status === 401 && path !== '/admin/login') {
     clearStoredSession();

@@ -6,6 +6,7 @@ const navigation = [
   { label: 'Dashboard', to: '/' },
   { label: 'Dramas', to: '/dramas' },
   { label: 'Rewards', to: '/rewards' },
+  { label: 'Support', to: '/support' },
   { label: 'Categories', to: '/categories' },
 ];
 
@@ -33,7 +34,7 @@ export function AdminLayout() {
           </div>
         </div>
         <nav className="flex gap-2 overflow-x-auto lg:flex-col">
-          {navigation.filter(item => item.to !== '/rewards' || admin?.role === 'super_admin').map((item) => (
+          {navigation.filter(item => !['/rewards', '/support'].includes(item.to) || admin?.role === 'super_admin').map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

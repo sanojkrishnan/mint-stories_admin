@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
 
-type Task = { _id: string; title: string; kind: string; coins: number; active: boolean };
+type Task = { builtin?: string; _id: string; title: string; kind: string; coins: number; active: boolean };
 type Claim = { _id: string; taskId: Task; proof: string; coins: number };
 type Dashboard = { tasks: Task[]; claims: Claim[] };
 const button = 'rounded-xl bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50';
@@ -60,17 +60,18 @@ export function RewardsPage() {
       <button className={button} disabled={busy}>Publish task</button>
     </form>
     <h2 className="text-xl font-bold">Tasks</h2>
+    <p>Built-in rewards are always available. You can change their Mint Coin amounts.</p>
     {data?.tasks.map(task => <form key={task._id} className="flex flex-wrap items-center gap-3 border-b border-ink/10 pb-4"
       onSubmit={event => {
         event.preventDefault();
         void update('tasks/' + task._id, { coins: new FormData(event.currentTarget).get('coins') }, 'PATCH');
       }}>
-      <span className="flex-1">{task.title} ({task.kind})</span>
+      <span className="flex-1">{task.title} ({task.builtin ? 'Built-in' : task.kind})</span>
       <label className="flex items-center gap-2"><img src="/mint-coin.svg" className="size-6" alt="" />Mint Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}
         type="number" min={1} max={1000000} required /></label>
       <button className={button} disabled={busy}>Save</button>
-      <button type="button" disabled={busy} className={field}
-        onClick={() => update('tasks/' + task._id, { active: !task.active }, 'PATCH')}>{task.active ? 'Pause' : 'Resume'}</button>
+      {!task.builtin && <button type="button" disabled={busy} className={field}
+        onClick={() => update('tasks/' + task._id, { active: !task.active }, 'PATCH')}>{task.active ? 'Pause' : 'Resume'}</button>}
     </form>)}
     <h2 className="text-xl font-bold">Pending proof</h2>
     <button className={field} disabled={busy} onClick={() => update()}>Refresh queue</button>
