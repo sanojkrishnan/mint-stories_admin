@@ -47,7 +47,7 @@ export function DramasPage() {
     const { _id, title, tags, language, status } = drama;
     return (
       <li key={_id} className="flex flex-wrap items-center gap-4 p-5">
-        <div className="h-24 w-16 shrink-0"><DramaCover url={drama.coverUrl} /></div>
+        <div className="h-24 w-[54px] shrink-0"><DramaCover url={drama.coverUrl} /></div>
         <div className="min-w-40 flex-1 wrap-anywhere">
           <h2 className="font-semibold">{title}</h2>
           <p className="mt-1 text-sm text-ink/70">{[language, ...tags].filter(Boolean).join(' · ')}</p>

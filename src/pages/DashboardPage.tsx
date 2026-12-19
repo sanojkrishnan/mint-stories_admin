@@ -30,8 +30,8 @@ function DashboardReports({ range }: { range: string }) {
     <div className="space-y-6">
       <AudienceSummary overview={overview.data} />
       <div className="grid gap-6 xl:grid-cols-2">
-        <AnalyticsTable title="Series" path="dramas" range={range} selected={series?.id} onSelect={setSeries} />
-        <AnalyticsTable title="Categories" path="categories" range={range} />
+        <AnalyticsTable title="Series by qualified views" path="dramas" range={range} selected={series?.id} onSelect={setSeries} />
+        <AnalyticsTable title="Categories by qualified views" path="categories" range={range} />
       </div>
       {series && (
         <AnalyticsTable key={series.id} title={'Episode funnel · ' + series.name}
@@ -70,12 +70,12 @@ export function DashboardPage() {
     <>
       <PageHeading title={dramaId ? 'Series analytics' : 'Viewing analytics'}
         action={dramaId && <Link className="secondary" to="/dramas">Back to dramas</Link>}
-        description="Daily active users are distinct viewers with a qualified view. Viewer-days add these daily counts across the selected dates." />
+        description="Compare viewing activity by day, series and category. Dates include both endpoints and use UTC." />
       <form className="mb-6 flex flex-wrap items-end gap-4 text-sm font-semibold" onSubmit={applyDates}>
-        <label>From (UTC)
+        <label>From
           <input className="control mt-1" type="date" name="from" defaultValue={from} max={utcDate(now)} required />
         </label>
-        <label>Through (UTC)
+        <label>Through
           <input className="control mt-1" type="date" name="through" defaultValue={through} max={utcDate(now)} required />
         </label>
         <button className="rounded-xl bg-primary px-5 py-3 font-semibold text-white" type="submit">Apply dates</button>

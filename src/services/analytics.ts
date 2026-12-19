@@ -2,14 +2,21 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from './apiClient';
 
 export interface DailyAudience {
+  starts: number;
+  completions: number;
+  watchSeconds: number;
   day: string;
   views: number;
   uniqueViewers: number;
-  refreshedAt: string;
+  refreshedAt?: string;
   provisional: boolean;
 }
 
 export interface Overview {
+  from: string;
+  to: string;
+  starts: number;
+  completions: number;
   views: number;
   viewerDays: number;
   watchSeconds: number;
@@ -77,7 +84,4 @@ export function useAnalytics<T>(path: string, range: string, page = 1) {
   return result?.url === url ? result : undefined;
 }
 
-// Format ratios without presenting an undefined denominator as zero.
-export function percentage(value: number | null) {
-  return value == null ? '—' : (value * 100).toFixed(1) + '%';
-}
+export { percentage } from './reportValues';

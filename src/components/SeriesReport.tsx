@@ -1,4 +1,4 @@
-﻿import { percentage, useAnalytics, type Overview } from '../services/analytics';
+﻿import { useAnalytics, type Overview } from '../services/analytics';
 import { AnalyticsTable } from './AnalyticsTable';
 import { AudienceSummary } from './AudienceSummary';
 
@@ -13,13 +13,12 @@ interface Revenue {
 interface SeriesSummary extends Overview {
   revenue: Revenue[] | null;
   title: string;
-  starts: number;
-  completions: number;
   comments: number;
   likes: number;
   favorites: number;
   freeViewerDays: number | null;
   paidViewerDays: number | null;
+  unknownViewerDays: number | null;
 }
 
 // Keep missing values distinct from measured zero counts.
@@ -34,11 +33,11 @@ function metric(label: string, value: number | string | null) {
 
 // Format minor units using each currency's standard decimal precision.
 function revenueBreakdown(row: Revenue) {
-  const formatter = new Intl.NumberFormat(undefined, { style: 'currency', currency: row.currency });
+  const formatter = new Intl.NumberFormat(row.currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: row.currency });
   const scale = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
   return (
     <div key={row.currency}>
-      <p className="mb-2 text-sm font-semibold">{row.currency} ? Verified net revenue for {row.days} reported days</p>
+      <p className="mb-2 text-sm font-semibold">{row.currency} · Verified net revenue · {row.days} {row.days === 1 ? 'reported day' : 'reported days'}</p>
       <dl className="grid gap-3 sm:grid-cols-3">
         {metric('Total revenue', formatter.format(row.totalMinor / scale))}
         {metric('Free viewer revenue', formatter.format(row.freeMinor / scale))}
@@ -61,13 +60,6 @@ export function SeriesReport({ dramaId, range }: { dramaId: string; range: strin
       <h2 className="text-2xl font-bold wrap-anywhere">{data.title}</h2>
       {data.daily.length > 0 ? <>
         <AudienceSummary overview={data} />
-        <h3 className="text-lg font-bold">Playback performance</h3>
-        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {metric('Starts', data.starts)}
-          {metric('Qualified views per start', percentage(data.starts ? data.views / data.starts : null))}
-          {metric('Completed views', data.completions)}
-          {metric('Average time per view', data.views ? Math.round(data.watchSeconds / data.views) + ' sec' : null)}
-        </dl>
         <AnalyticsTable title="Episode performance" path={path + '/funnel'} range={range} />
       </> : <p role="status" className="rounded-xl bg-primary/10 p-4">
         No daily snapshots for these dates. Try another date range.
@@ -75,17 +67,18 @@ export function SeriesReport({ dramaId, range }: { dramaId: string; range: strin
       <section className="space-y-3">
         <h3 className="text-lg font-bold">Audience and revenue</h3>
         <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {metric('Free viewer-days', data.freeViewerDays)}
-          {metric('Paid viewer-days', data.paidViewerDays)}
+          {metric('Non-VIP viewer-days', data.freeViewerDays)}
+          {metric('VIP viewer-days', data.paidViewerDays)}
+          {metric('Unknown viewer-days', data.unknownViewerDays)}
         </dl>
-        <p className="text-sm text-ink/70">All playback is free. Both guests and registered viewers count as free viewers.</p>
+        <p className="text-sm text-ink/70">Each viewer counts once per UTC day. A qualified VIP session puts that viewer in VIP for the day. Older records may lack membership data. Coin spending is separate from VIP status.</p>
         {data.revenue === null ? <p>Revenue is visible to super admins only.</p>
           : data.revenue.length ? data.revenue.map(revenueBreakdown)
           : <p>No verified revenue records for these dates. Total, free and paid revenue are unavailable.</p>}
       </section>
       <section className="space-y-3">
         <h3 className="text-lg font-bold">Current engagement</h3>
-        <p className="text-sm text-ink/70">These totals include all dates.</p>
+        <p className="text-sm text-ink/70">Current totals across all dates, independent of the date filter.</p>
         <dl className="grid gap-3 sm:grid-cols-3">
           {metric('Series favorites', data.favorites)}
           {metric('Episode likes', data.likes)}

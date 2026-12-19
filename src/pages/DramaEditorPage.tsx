@@ -1,4 +1,5 @@
-﻿import { Field, Form, Formik } from 'formik';
+﻿import { importCover, portraitCover } from '../services/coverImage';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { CoverPicker } from '../components/DramaCover';
@@ -32,7 +33,8 @@ function dramaSchema(drama?: Drama) {
         (file) => !file || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
       .test('size', 'Choose a nonempty image up to 5 MiB.',
         // Avoid submitting oversized files.
-        (file) => !file || (file.size > 0 && file.size <= 5 * 1024 * 1024)),
+        (file) => !file || (file.size > 0 && file.size <= 5 * 1024 * 1024))
+      .test('portrait', 'Use a 9:16 portrait image, such as 1080 x 1920.', portraitCover),
     coverUrl: yup.string().trim().test('cover', 'Enter a full image URL, including https://.',
       // The seed uses relative paths which must be omitted from updates.
       (value, context) => !!context.parent.coverFile || !value || value === drama?.coverUrl ||
@@ -93,24 +95,32 @@ export function DramaEditorPage() {
   const [createdId, setCreatedId] = useState<string>();
 
   /** Submit only accepted fields, preserving unchanged seeded covers and optional languages. */
-  async function submitDrama(input: ReturnType<typeof dramaValues>) {
+  async function submitDrama(input: ReturnType<typeof dramaValues>, form: FormikHelpers<ReturnType<typeof dramaValues>>) {
     upload.reset();
     const { coverFile, ...fields } = input;
     const coverUrl = input.coverUrl.trim();
+    let file = coverFile;
+    if (!file && coverUrl && coverUrl !== drama?.coverUrl) {
+      try { file = await importCover(coverUrl); }
+      catch {
+        form.setFieldError('coverUrl', 'Cannot import this image. Upload a 9:16 JPEG, PNG or WebP directly.');
+        return;
+      }
+    }
     const values = {
       ...fields,
       title: input.title.trim(),
-      coverUrl: coverFile || coverUrl === drama?.coverUrl ? undefined : coverUrl,
+      coverUrl: file || coverUrl === drama?.coverUrl ? undefined : coverUrl,
       tags: parseTags(input.tags),
       language: input.language.trim() || undefined,
     };
     const result = await saveDrama({ id: dramaId ?? createdId, values });
     if (!result.data) return;
-    if (coverFile) {
+    if (file) {
       // Reuse a newly created ID if the cover fails and the editor retries.
       const id = result.data._id;
       if (!dramaId) setCreatedId(id);
-      const uploaded = await uploadCover({ id, file: coverFile });
+      const uploaded = await uploadCover({ id, file });
       if (!uploaded.data) return;
     }
     navigate('/dramas', { replace: true });

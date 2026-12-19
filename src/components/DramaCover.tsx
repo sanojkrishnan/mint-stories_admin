@@ -69,12 +69,12 @@ export function CoverPicker() {
     <fieldset className="space-y-3" disabled={isSubmitting}>
       <legend className="text-sm font-semibold">Cover image</legend>
       <div className="flex flex-wrap items-center gap-4">
-        <div className="h-36 w-24 shrink-0"><DramaCover url={url.value} preview={meta.error ? undefined : preview} /></div>
+        <div className="h-40 w-[90px] shrink-0"><DramaCover url={url.value} preview={meta.error ? undefined : preview} /></div>
         <div className="min-w-0 flex-1 space-y-2 text-sm">
           <input ref={input} type="file" aria-label="Choose cover image" accept="image/jpeg,image/png,image/webp"
             className="w-full file:mr-3 file:rounded-xl file:bg-primary file:px-4 file:py-2 file:text-white"
             onChange={chooseFile} />
-          <p className="text-xs text-ink/70">JPEG, PNG or WebP · Up to 5 MiB and 25 megapixels</p>
+          <p className="text-xs text-ink/70">9:16 portrait (1080 x 1920) - JPEG, PNG or WebP · Up to 5 MiB and 25 megapixels</p>
           {meta.error && <p role="alert">{meta.error}</p>}
           {file && <button type="button" onClick={cancelFile} className="underline">Clear selection</button>}
         </div>
