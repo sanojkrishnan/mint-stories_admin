@@ -4,6 +4,7 @@ import { sessionExpired } from '../../features/auth/authSlice';
 
 const navigation = [
   { label: 'Dashboard', to: '/' },
+  { label: 'Earnings', to: '/earnings' },
   { label: 'Dramas', to: '/dramas' },
   { label: 'Rewards', to: '/rewards' },
   { label: 'Support', to: '/support' },
@@ -25,7 +26,7 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-white text-ink lg:grid lg:grid-cols-[250px_1fr]">
-      <aside className="flex flex-col border-b border-ink/10 bg-white p-5 lg:min-h-screen lg:border-b-0 lg:border-r">
+      <aside className="flex flex-col border-b border-ink/10 bg-white p-5 lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div className="mb-8 flex items-center gap-3 px-2">
           <div className="grid size-10 place-items-center rounded-xl bg-primary text-lg font-black text-white">M</div>
           <div>
@@ -33,8 +34,8 @@ export function AdminLayout() {
             <p className="text-xs text-ink/60">Content studio</p>
           </div>
         </div>
-        <nav className="flex gap-2 overflow-x-auto lg:flex-col">
-          {navigation.filter(item => !['/rewards', '/support'].includes(item.to) || admin?.role === 'super_admin').map((item) => (
+        <nav className="flex gap-2 overflow-x-auto lg:shrink-0 lg:flex-col">
+          {navigation.filter(item => !['/rewards', '/support', '/earnings'].includes(item.to) || admin?.role === 'super_admin').map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

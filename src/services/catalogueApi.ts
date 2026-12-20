@@ -96,12 +96,12 @@ export const catalogueApi = createApi({
       }),
       invalidatesTags: ['Dramas'],
     }),
-    uploadCover: builder.mutation<Drama, { id: string; file: File }>({
+    uploadCover: builder.mutation<Drama, { id: string; file: File; featured?: boolean }>({
       // Leave the multipart boundary to the browser.
-      query: ({ id, file }) => {
+      query: ({ id, file, featured }) => {
         const values = new FormData();
         values.append('cover', file);
-        return { path: '/admin/dramas/' + id + '/cover', method: 'POST', values };
+        return { path: '/admin/dramas/' + id + (featured ? '/featured-cover' : '/cover'), method: 'POST', values };
       },
       invalidatesTags: ['Dramas'],
     }),

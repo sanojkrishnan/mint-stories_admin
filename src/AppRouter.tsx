@@ -21,6 +21,7 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
+            <Route path="earnings" element={<DashboardPage earnings />} />
             <Route path="dramas" element={<DramasPage />} />
             <Route path="dramas/new" element={<DramaEditorPage />} />
             <Route path="dramas/:dramaId/analytics" element={<DashboardPage />} />

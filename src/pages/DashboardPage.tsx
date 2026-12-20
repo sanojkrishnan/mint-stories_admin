@@ -1,4 +1,6 @@
-import { Link, useParams } from 'react-router-dom';
+import { EarningsReport } from '../components/EarningsReport';
+import { useAppSelector } from '../app/hooks';
+import { Navigate, Link, useParams } from 'react-router-dom';
 import { SeriesReport } from '../components/SeriesReport';
 import { useState, type FormEvent } from 'react';
 import { PageHeading } from '../components/ui/PageHeading';
@@ -42,7 +44,8 @@ function DashboardReports({ range }: { range: string }) {
 }
 
 // Default to the seven UTC days including today.
-export function DashboardPage() {
+export function DashboardPage({ earnings = false }: { earnings?: boolean }) {
+  const role = useAppSelector(state => state.auth.session?.admin.role);
   const { dramaId } = useParams();
   const [now] = useState(Date.now);
   const from = utcDate(now - 6 * dayMilliseconds);
@@ -66,11 +69,14 @@ export function DashboardPage() {
     setRevision(revision + 1);
   }
 
+  if (earnings && role !== 'super_admin') return <Navigate to="/" replace />;
+
   return (
     <>
-      <PageHeading title={dramaId ? 'Series analytics' : 'Viewing analytics'}
+      <PageHeading title={earnings ? 'Earnings' : dramaId ? 'Series analytics' : 'Viewing analytics'}
         action={dramaId && <Link className="secondary" to="/dramas">Back to dramas</Link>}
-        description="Compare viewing activity by day, series and category. Dates include both endpoints and use UTC." />
+        description={earnings ? 'Store purchases and reconciled ad revenue. Both dates are inclusive and use UTC.'
+          : 'Compare viewing activity by day, series and category. Dates include both endpoints and use UTC.'} />
       <form className="mb-6 flex flex-wrap items-end gap-4 text-sm font-semibold" onSubmit={applyDates}>
         <label>From
           <input className="control mt-1" type="date" name="from" defaultValue={from} max={utcDate(now)} required />
@@ -81,7 +87,7 @@ export function DashboardPage() {
         <button className="rounded-xl bg-primary px-5 py-3 font-semibold text-white" type="submit">Apply dates</button>
         {error && <p role="alert">{error}</p>}
       </form>
-      {dramaId
+      {earnings ? <EarningsReport key={revision} range={range} /> : dramaId
         ? <SeriesReport key={dramaId + revision} dramaId={dramaId} range={range} />
         : <DashboardReports key={revision} range={range} />}
     </>

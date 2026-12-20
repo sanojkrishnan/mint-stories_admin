@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.1",
     "@reduxjs/toolkit": "^2.16.0",
     "formik": "^2.4.9",
     "react": "^19.3.1",

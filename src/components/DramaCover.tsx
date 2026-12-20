@@ -34,11 +34,11 @@ export function DramaCover({ url, preview }: { url?: string; preview?: string })
   );
 }
 
-// Retain URL editing as an alternative when no replacement file is selected.
-export function CoverPicker() {
+// Keep preview state separate for each aspect ratio.
+export function CoverPicker({ featured = false }: { featured?: boolean }) {
   const { isSubmitting } = useFormikContext();
-  const [field, meta, helpers] = useField<File | null>('coverFile');
-  const [url] = useField<string>('coverUrl');
+  const [field, meta, helpers] = useField<File | null>(featured ? 'featuredFile' : 'coverFile');
+  const [url] = useField<string>(featured ? 'featuredCoverUrl' : 'coverUrl');
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string>();
   const file = field.value;
@@ -67,19 +67,19 @@ export function CoverPicker() {
 
   return (
     <fieldset className="space-y-3" disabled={isSubmitting}>
-      <legend className="text-sm font-semibold">Cover image</legend>
+      <legend className="text-sm font-semibold">{featured ? 'Featured banner (16:9)' : 'Series cover (9:16)'}</legend>
       <div className="flex flex-wrap items-center gap-4">
-        <div className="h-40 w-[90px] shrink-0"><DramaCover url={url.value} preview={meta.error ? undefined : preview} /></div>
+        <div className={featured ? 'h-[90px] w-40 shrink-0' : 'h-40 w-[90px] shrink-0'}><DramaCover url={url.value} preview={meta.error ? undefined : preview} /></div>
         <div className="min-w-0 flex-1 space-y-2 text-sm">
-          <input ref={input} type="file" aria-label="Choose cover image" accept="image/jpeg,image/png,image/webp"
+          <input ref={input} type="file" aria-label={featured ? 'Choose featured banner' : 'Choose cover image'} accept="image/jpeg,image/png,image/webp"
             className="w-full file:mr-3 file:rounded-xl file:bg-primary file:px-4 file:py-2 file:text-white"
             onChange={chooseFile} />
-          <p className="text-xs text-ink/70">9:16 portrait (1080 x 1920) - JPEG, PNG or WebP · Up to 5 MiB and 25 megapixels</p>
+          <p className="text-xs text-ink/70">{featured ? '16:9 landscape (1920 x 1080)' : '9:16 portrait (1080 x 1920)'} - JPEG, PNG or WebP · Up to 5 MiB and 25 megapixels</p>
           {meta.error && <p role="alert">{meta.error}</p>}
           {file && <button type="button" onClick={cancelFile} className="underline">Clear selection</button>}
         </div>
       </div>
-      {!file && <CatalogueField name="coverUrl" label="Cover image URL" type="url" />}
+      {!featured && !file && <CatalogueField name="coverUrl" label="Cover image URL" type="url" />}
     </fieldset>
   );
 }

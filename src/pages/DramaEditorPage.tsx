@@ -1,7 +1,8 @@
-﻿import { importCover, portraitCover } from '../services/coverImage';
+﻿import { importCover, validCover } from '../services/coverImage';
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
+import { LanguageField } from '../components/LanguageField';
 import { CoverPicker } from '../components/DramaCover';
 import * as yup from 'yup';
 import { catalogueApi, catalogueError } from '../services/catalogueApi';
@@ -24,17 +25,16 @@ function parseTags(input = '') {
 /** Validate changed cover URLs while allowing existing seeded paths. */
 function dramaSchema(drama?: Drama) {
   const language = yup.string().trim().max(40);
+  const image = yup.mixed<File>().nullable()
+    .test('type', 'Choose a JPEG, PNG or WebP image.',
+      file => !file || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+    .test('size', 'Choose a nonempty image up to 5 MiB.',
+      file => !file || (file.size > 0 && file.size <= 5 * 1024 * 1024));
   return yup.object({
     title: yup.string().trim().required('Enter a title.').max(200),
     synopsis: yup.string().max(10000),
-    coverFile: yup.mixed<File>().nullable()
-      .test('type', 'Choose a JPEG, PNG or WebP image.',
-        // Match the upload endpoint's MIME types.
-        (file) => !file || ['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-      .test('size', 'Choose a nonempty image up to 5 MiB.',
-        // Avoid submitting oversized files.
-        (file) => !file || (file.size > 0 && file.size <= 5 * 1024 * 1024))
-      .test('portrait', 'Use a 9:16 portrait image, such as 1080 x 1920.', portraitCover),
+    coverFile: image.test('portrait', 'Use a 9:16 portrait image, such as 1080 x 1920.', file => validCover(file)),
+    featuredFile: image.test('landscape', 'Use a 16:9 landscape image, such as 1920 x 1080.', file => validCover(file, true)),
     coverUrl: yup.string().trim().test('cover', 'Enter a full image URL, including https://.',
       // The seed uses relative paths which must be omitted from updates.
       (value, context) => !!context.parent.coverFile || !value || value === drama?.coverUrl ||
@@ -76,6 +76,8 @@ function dramaValues(drama?: Drama) {
     synopsis: drama?.synopsis ?? '',
     coverUrl: drama?.coverUrl ?? '',
     coverFile: null as File | null,
+    featuredCoverUrl: drama?.featuredCoverUrl ?? '',
+    featuredFile: null as File | null,
     categoryIds: drama?.categoryIds ?? [],
     tags: drama?.tags.join(', ') ?? '',
     language: drama?.language ?? '',
@@ -97,7 +99,7 @@ export function DramaEditorPage() {
   /** Submit only accepted fields, preserving unchanged seeded covers and optional languages. */
   async function submitDrama(input: ReturnType<typeof dramaValues>, form: FormikHelpers<ReturnType<typeof dramaValues>>) {
     upload.reset();
-    const { coverFile, ...fields } = input;
+    const { coverFile, featuredFile, featuredCoverUrl: _preview, ...fields } = input;
     const coverUrl = input.coverUrl.trim();
     let file = coverFile;
     if (!file && coverUrl && coverUrl !== drama?.coverUrl) {
@@ -116,11 +118,11 @@ export function DramaEditorPage() {
     };
     const result = await saveDrama({ id: dramaId ?? createdId, values });
     if (!result.data) return;
-    if (file) {
-      // Reuse a newly created ID if the cover fails and the editor retries.
-      const id = result.data._id;
-      if (!dramaId) setCreatedId(id);
-      const uploaded = await uploadCover({ id, file });
+    const id = result.data._id;
+    if (!dramaId) setCreatedId(id);
+    for (const [selection, featured] of [[file, false], [featuredFile, true]] as const) {
+      if (!selection) continue;
+      const uploaded = await uploadCover({ id, file: selection, featured });
       if (!uploaded.data) return;
     }
     navigate('/dramas', { replace: true });
@@ -142,6 +144,7 @@ export function DramaEditorPage() {
               <CatalogueField name="title" label="Title" />
               <CatalogueField name="synopsis" label="Synopsis" as="textarea" />
               <CoverPicker />
+              <CoverPicker featured />
               <CatalogueField name="tags" label="Tags (comma-separated)" />
             </div>
             <div className="space-y-5 rounded-2xl border border-ink/15 p-5">
@@ -150,7 +153,7 @@ export function DramaEditorPage() {
                 <option value="published">Published</option>
                 <option value="hidden">Hidden</option>
               </CatalogueField>
-              <CatalogueField name="language" label="Language" />
+              <LanguageField />
               <CategoryOptions categories={categories.data} />
             </div>
           </div>

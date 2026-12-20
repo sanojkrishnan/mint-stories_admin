@@ -24,6 +24,7 @@ export interface Drama {
   title: string;
   synopsis?: string;
   coverUrl?: string;
+  featuredCoverUrl?: string;
   categoryIds: string[];
   tags: string[];
   language?: string;

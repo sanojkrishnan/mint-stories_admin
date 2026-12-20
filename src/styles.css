@@ -1,12 +1,14 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/public-sans/index.css';
 
 @theme {
+  --font-sans: 'Public Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --color-primary: #3b82f6;
   --color-ink: #364153;
 }
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: #364153;
   background: #ffffff;
   font-synthesis: none;
@@ -27,7 +29,18 @@ button,
 input,
 textarea,
 select {
-  font: inherit;
+  font-family: inherit;
+}
+
+@layer base {
+  h1, h2, h3 {
+    letter-spacing: -0.018em;
+    line-height: 1.25;
+  }
+
+  table, dd, input[type='number'] {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 * {
