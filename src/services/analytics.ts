@@ -58,11 +58,8 @@ export function useAnalytics<T>(path: string, range: string, page = 1) {
   useEffect(() => {
     const controller = new AbortController();
 
-    let loading = false;
     // Load using the existing session and error handling.
     async function loadReport() {
-      if (loading) return;
-      loading = true;
       try {
         const data = await apiRequest<T>(url, { signal: controller.signal });
         if (!controller.signal.aborted) setResult({ url, data });
@@ -70,15 +67,11 @@ export function useAnalytics<T>(path: string, range: string, page = 1) {
         if (!controller.signal.aborted) {
           setResult({ url, error: error instanceof Error ? error.message : 'Unable to load report.' });
         }
-      } finally { loading = false; }
+      }
     }
 
     void loadReport();
-    // Keep current reports fresh while the dashboard is visible.
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void loadReport();
-    }, 30000);
-    return () => { window.clearInterval(timer); controller.abort(); };
+    return () => controller.abort();
   }, [url]);
 
   return result?.url === url ? result : undefined;

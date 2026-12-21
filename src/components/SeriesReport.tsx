@@ -16,6 +16,7 @@ interface SeriesSummary extends Overview {
   comments: number;
   likes: number;
   favorites: number;
+  shares: number;
   freeViewerDays: number | null;
   paidViewerDays: number | null;
   unknownViewerDays: number | null;
@@ -78,9 +79,10 @@ export function SeriesReport({ dramaId, range }: { dramaId: string; range: strin
       </section>
       <section className="space-y-3">
         <h3 className="text-lg font-bold">Current engagement</h3>
-        <p className="text-sm text-ink/70">Current totals across all dates, independent of the date filter.</p>
-        <dl className="grid gap-3 sm:grid-cols-3">
-          {metric('Series favorites', data.favorites)}
+        <p className="text-sm text-ink/70">Saves, likes and comments are current totals. Shares cover the last seven days. The date filter does not affect these counts.</p>
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {metric('Series saves', data.favorites)}
+          {metric('Shares (7 days)', data.shares)}
           {metric('Episode likes', data.likes)}
           {metric('Comments', data.comments)}
         </dl>
