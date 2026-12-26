@@ -1,3 +1,5 @@
+import { ReadError, SectionBoundary } from '../components/ui/SectionBoundary';
+import { LoadingState } from '../components/ui/LoadingState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
 
@@ -10,6 +12,7 @@ const field = 'rounded-xl border border-ink/20 px-3 py-2';
 // Manage one-time offers, social queues and store pricing.
 export function RewardsPage() {
   const [data, setData] = useState<Dashboard>();
+  const [readFailed, setReadFailed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,25 +21,30 @@ export function RewardsPage() {
   async function update(path = '', body?: object, method = 'POST') {
     setBusy(true);
     setSaved(false);
+    setReadFailed(false);
     setError('');
+    let committed = false;
     try {
       if (path) await apiRequest('/admin/rewards/' + path, { method, body: JSON.stringify(body) });
+      committed = !!path;
       setData(await apiRequest<Dashboard>('/admin/rewards'));
-      setSaved(true);
+      setSaved(committed);
       return true;
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Unable to load rewards.');
-      return false;
+      setReadFailed(committed || !path);
+      setError(committed ? 'Changes saved. Refresh to see the updated rewards.'
+        : failure instanceof Error ? failure.message : 'Unable to load rewards.');
+      return committed;
     } finally { setBusy(false); }
   }
 
   // Load offers on first visit.
   useEffect(() => {
-    let current = true;
-    apiRequest<Dashboard>('/admin/rewards')
-      .then(result => { if (current) setData(result); })
-      .catch(() => { if (current) setError('Unable to load rewards.'); });
-    return () => { current = false; };
+    const controller = new AbortController();
+    apiRequest<Dashboard>('/admin/rewards', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(() => { if (!controller.signal.aborted) setError('Unable to load rewards.'); });
+    return () => controller.abort();
   }, []);
 
   // Publish the selected task and clear only after success.
@@ -48,12 +56,15 @@ export function RewardsPage() {
     if (await update('tasks', Object.fromEntries(fields))) form.reset();
   }
 
+  if (!data) return error ? <ReadError message={error} retry={() => void update()} /> : <LoadingState />;
   return <section className="space-y-6">
     <h1 className="flex items-center gap-3 text-3xl font-bold">
       <img src="/mint-coin.svg" className="size-11" alt="" />Mint Coin rewards
     </h1>
-    {(error || saved) && <p role="status" className="sticky top-2 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
-    {data && <RewardSettings data={data} busy={busy} update={update} />}
+    {busy && <p role="status">Updating rewards...</p>}
+    {error && (readFailed ? <ReadError message={error} retry={() => void update()} /> : <p role="alert">{error}</p>)}
+    {saved && <p role="status" className="sticky top-2 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
+    <SectionBoundary label="reward settings"><RewardSettings data={data} busy={busy} update={update} /></SectionBoundary>
     <h2 className="text-xl font-bold">One-time tasks</h2>
     <form onSubmit={publish} className="flex flex-wrap gap-3 rounded-2xl bg-primary/10 p-5">
       <input className={field} name="title" maxLength={100} placeholder="Task instructions" required />

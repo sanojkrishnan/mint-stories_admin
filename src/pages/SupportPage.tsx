@@ -7,7 +7,7 @@ type Page = { items: Message[]; next: string | null };
 // Show contact requests and feedback in reverse submission order.
 export function SupportPage() {
   const [page, setPage] = useState<Page>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
 
   // Append older messages or start again from the newest submission.
@@ -23,7 +23,15 @@ export function SupportPage() {
   }
 
   // Request the first page when the administrator opens Support.
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    apiRequest<Page>('/admin/support', { signal })
+      .then(result => { if (!signal.aborted) setPage(result); })
+      .catch(() => { if (!signal.aborted) setFailed(true); })
+      .finally(() => { if (!signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, []);
 
   return <section className="space-y-4">
     <div className="flex items-center justify-between">

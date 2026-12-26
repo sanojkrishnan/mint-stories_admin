@@ -17,3 +17,8 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
   writeStoredSession(session);
   return session;
 }
+
+// Revoke this browser session without keeping the page open for a slow connection.
+export async function logoutAdmin() {
+  await apiRequest('/admin/logout', { method: 'POST', keepalive: true, signal: AbortSignal.timeout(8000) });
+}

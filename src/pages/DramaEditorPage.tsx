@@ -94,6 +94,7 @@ export function DramaEditorPage() {
   const drama = dramaId ? record.currentData : undefined;
   const [saveDrama, save] = catalogueApi.useSaveDramaMutation();
   const [uploadCover, upload] = catalogueApi.useUploadCoverMutation();
+  const [importing, setImporting] = useState(false);
   const [createdId, setCreatedId] = useState<string>();
 
   /** Submit only accepted fields, preserving unchanged seeded covers and optional languages. */
@@ -103,11 +104,12 @@ export function DramaEditorPage() {
     const coverUrl = input.coverUrl.trim();
     let file = coverFile;
     if (!file && coverUrl && coverUrl !== drama?.coverUrl) {
+      setImporting(true);
       try { file = await importCover(coverUrl); }
       catch {
         form.setFieldError('coverUrl', 'Cannot import this image. Upload a 9:16 JPEG, PNG or WebP directly.');
         return;
-      }
+      } finally { setImporting(false); }
     }
     const values = {
       ...fields,
@@ -129,7 +131,10 @@ export function DramaEditorPage() {
   }
 
   const error = categories.error || record.error;
-  if (error) return <InlineNotice>{catalogueError(error)} <Link to="/dramas" className="underline">Back to dramas</Link></InlineNotice>;
+  if (error) return <InlineNotice>{catalogueError(error)} <button type="button" className="underline" onClick={() => {
+    if (record.error) void record.refetch();
+    if (categories.error) void categories.refetch();
+  }}>Retry</button>  <Link to="/dramas" className="underline">Back to dramas</Link></InlineNotice>;
   if (!categories.data || (dramaId && !drama)) return <LoadingState />;
 
   const schema = dramaSchema(drama);
@@ -161,7 +166,7 @@ export function DramaEditorPage() {
           {upload.error && <InlineNotice>Drama saved. Cover upload failed. {catalogueError(upload.error)}</InlineNotice>}
           <div className="flex justify-end gap-3">
             <Link className="secondary" to="/dramas">Cancel</Link>
-            <PrimaryButton type="submit" busy={save.isLoading || upload.isLoading}>Save drama</PrimaryButton>
+            <PrimaryButton type="submit" busy={importing || save.isLoading || upload.isLoading}>Save drama</PrimaryButton>
           </div>
         </Form>
       </Formik>

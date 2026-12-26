@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { Formik, Form, Field } from 'formik';
 import * as Yup from 'yup';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { clearLoginError, submitLogin } from '../features/auth/authSlice';
 import { InlineNotice } from '../components/ui/InlineNotice';
@@ -20,6 +20,7 @@ const loginSchema = Yup.object({
 /** Displays the admin sign-in form and reports invalid or expired sessions. */
 export function LoginPage() {
   const dispatch = useAppDispatch();
+  const location = useLocation();
   const navigate = useNavigate();
   const { session, status, error } = useAppSelector((state) => state.auth);
 
@@ -69,6 +70,7 @@ export function LoginPage() {
           >
             {({ errors, touched, isSubmitting, handleChange }) => (
               <Form className="space-y-5">
+                {location.state?.unconfirmed && <InlineNotice>Signed out locally. The server could not confirm sign-out. Your token may remain valid until it expires.</InlineNotice>}
                 {error && <InlineNotice>{error}</InlineNotice>}
                 <label className="block space-y-2">
                   <span className="text-sm font-semibold text-ink">Email address</span>

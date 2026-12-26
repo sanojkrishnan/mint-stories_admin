@@ -1,4 +1,5 @@
-﻿import { useAnalytics, type Overview } from '../services/analytics';
+import { ReadError, SectionBoundary } from './ui/SectionBoundary';
+import { useAnalytics, type Overview } from '../services/analytics';
 import { AnalyticsTable } from './AnalyticsTable';
 import { AudienceSummary } from './AudienceSummary';
 
@@ -54,14 +55,14 @@ export function SeriesReport({ dramaId, range }: { dramaId: string; range: strin
   const report = useAnalytics<SeriesSummary>(path + '/summary', range);
   if (!report) return <p role="status">Loading series report…</p>;
   const data = report.data;
-  if (!data) return <p role="alert">{report.error}</p>;
+  if (!data) return <ReadError message={report.error} retry={report.retry} />;
 
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-bold wrap-anywhere">{data.title}</h2>
       {data.daily.length > 0 ? <>
-        <AudienceSummary overview={data} />
-        <AnalyticsTable title="Episode performance" path={path + '/funnel'} range={range} />
+        <SectionBoundary label="this report"><AudienceSummary overview={data} /></SectionBoundary>
+        <SectionBoundary label="this report"><AnalyticsTable title="Episode performance" path={path + '/funnel'} range={range} /></SectionBoundary>
       </> : <p role="status" className="rounded-xl bg-primary/10 p-4">
         No daily snapshots for these dates. Try another date range.
       </p>}

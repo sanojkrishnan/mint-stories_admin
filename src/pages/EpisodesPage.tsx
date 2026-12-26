@@ -21,7 +21,11 @@ export function EpisodesPage({ upload = false }: { upload?: boolean }) {
   const selectedRecord = catalogueApi.useGetEpisodeByIdQuery(episodeId ?? '', { skip: !episodeId });
   const path = '/dramas/' + dramaId + '/episodes';
   const error = drama.error || records.error || selectedRecord.error;
-  if (error) return <InlineNotice>{catalogueError(error)} <Link to="/dramas">Back to dramas</Link></InlineNotice>;
+  if (error) return <InlineNotice>{catalogueError(error)} <button type="button" className="underline" onClick={() => {
+    if (drama.error) void drama.refetch();
+    if (selectedRecord.error) void selectedRecord.refetch();
+    if (records.error) void records.refetch();
+  }}>Retry</button>  <Link to="/dramas">Back to dramas</Link></InlineNotice>;
   const selected = selectedRecord.currentData;
   if (!drama.currentData || (episodeId ? !selected : !records.currentData)) return <LoadingState />;
   if (selected && selected.dramaId !== dramaId) return <InlineNotice>Episode not found.</InlineNotice>;

@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { logoutAdmin } from '../../services/authService';
+import { readStoredSession } from '../../services/tokenStorage';
+import { SectionBoundary } from '../ui/SectionBoundary';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { sessionExpired } from '../../features/auth/authSlice';
@@ -13,16 +17,29 @@ const navigation = [
 
 /** Provides the authenticated admin navigation, identity, and page frame. */
 export function AdminLayout() {
+  const [signingOut, setSigningOut] = useState(false);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const admin = useAppSelector((state) => state.auth.session?.admin);
 
   /** Signs the current admin out and returns to the login screen. */
-  function handleLogout() {
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    const session = readStoredSession();
+    let unconfirmed = false;
+    try {
+      if (session) await logoutAdmin();
+    } catch {
+      unconfirmed = !!readStoredSession();
+    }
+    if (session !== readStoredSession()) return;
     dispatch(sessionExpired());
-    navigate('/login', { replace: true });
+    navigate('/login', { replace: true, state: { unconfirmed } });
   }
+
+  if (signingOut) return <p className="p-8 text-ink" role="status">Signing out...</p>;
 
   return (
     <div className="min-h-screen bg-white text-ink lg:grid lg:grid-cols-[250px_1fr]">
@@ -71,7 +88,7 @@ export function AdminLayout() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
-          <Outlet />
+          <SectionBoundary key={location.pathname}><Outlet /></SectionBoundary>
         </main>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { ReadError } from './ui/SectionBoundary';
 import { duration } from '../services/reportValues';
 import { useState } from 'react';
 import { percentage, useAnalytics, type AudienceRow, type Ranking } from '../services/analytics';
@@ -91,7 +92,7 @@ export function AnalyticsTable({ title, path, range, selected, onSelect }: Table
       </p>}
       <p className="mt-1 text-xs text-ink/70">Viewer-days count each viewer once per day. Expand a count for daily totals. Bars compare rows on this page.</p>
       {!report && <p role="status">Loading…</p>}
-      {report?.error && <p role="alert">{report.error}</p>}
+      {report?.error && <ReadError message={report.error} retry={report.retry} />}
       {report?.data && !items.length && <p className="mt-4 text-sm">No activity in this period.</p>}
       {items.length > 0 && (
         <div className="mt-4 overflow-x-auto">

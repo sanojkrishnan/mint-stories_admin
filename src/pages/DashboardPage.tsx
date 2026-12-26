@@ -1,3 +1,4 @@
+import { ReadError, SectionBoundary } from '../components/ui/SectionBoundary';
 import { EarningsReport } from '../components/EarningsReport';
 import { useAppSelector } from '../app/hooks';
 import { Navigate, Link, useParams } from 'react-router-dom';
@@ -24,20 +25,21 @@ function reportRange(from: string, through: string) {
 function DashboardReports({ range }: { range: string }) {
   const [series, setSeries] = useState<AudienceRow>();
   const overview = useAnalytics<Overview>('overview', range);
-  if (!overview) return <p role="status">Loading dashboard…</p>;
-  if (!overview.data) return <p role="alert">{overview.error}</p>;
-  if (!overview.data.daily.length) return <p role="status">No daily reports available for this range.</p>;
-
   return (
     <div className="space-y-6">
-      <AudienceSummary overview={overview.data} />
+      <SectionBoundary label="viewing summary">
+        {!overview ? <p role="status">Loading dashboard...</p>
+          : !overview.data ? <ReadError message={overview.error} retry={overview.retry} />
+          : overview.data.daily.length ? <AudienceSummary overview={overview.data} />
+          : <p role="status">No daily reports available for this range.</p>}
+      </SectionBoundary>
       <div className="grid gap-6 xl:grid-cols-2">
-        <AnalyticsTable title="Series by qualified views" path="dramas" range={range} selected={series?.id} onSelect={setSeries} />
-        <AnalyticsTable title="Categories by qualified views" path="categories" range={range} />
+        <SectionBoundary label="series rankings"><AnalyticsTable title="Series by qualified views" path="dramas" range={range} selected={series?.id} onSelect={setSeries} /></SectionBoundary>
+        <SectionBoundary label="category rankings"><AnalyticsTable title="Categories by qualified views" path="categories" range={range} /></SectionBoundary>
       </div>
       {series && (
-        <AnalyticsTable key={series.id} title={'Episode funnel · ' + series.name}
-          path={'dramas/' + series.id + '/funnel'} range={range} />
+        <SectionBoundary label="this report"><AnalyticsTable key={series.id} title={'Episode funnel · ' + series.name}
+          path={'dramas/' + series.id + '/funnel'} range={range} /></SectionBoundary>
       )}
     </div>
   );

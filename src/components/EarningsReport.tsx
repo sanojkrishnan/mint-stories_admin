@@ -1,3 +1,4 @@
+import { ReadError, SectionBoundary } from './ui/SectionBoundary';
 import { useState } from 'react';
 import { useAnalytics, percentage } from '../services/analytics';
 import { gross, money, orders, rangeDays, type Earnings } from '../services/earnings';
@@ -7,8 +8,8 @@ import { AdBreakdown } from './AdBreakdown';
 export function EarningsReport({ range }: { range: string }) {
   const [revision, setRevision] = useState(0);
   return <div className="space-y-6 tabular-nums">
-    <StoreSummary key={revision} range={range} />
-    <AdBreakdown range={range} revision={revision} refresh={() => setRevision(value => value + 1)} />
+    <SectionBoundary label="this report"><StoreSummary key={revision} range={range} /></SectionBoundary>
+    <SectionBoundary label="this report"><AdBreakdown range={range} revision={revision} refresh={() => setRevision(value => value + 1)} /></SectionBoundary>
   </div>;
 }
 
@@ -16,7 +17,7 @@ export function EarningsReport({ range }: { range: string }) {
 function StoreSummary({ range }: { range: string }) {
   const report = useAnalytics<Earnings>('earnings', range);
   if (!report) return <p role="status">Loading earnings...</p>;
-  if (!report.data) return <p role="alert">{report.error}</p>;
+  if (!report.data) return <ReadError message={report.error} retry={report.retry} />;
   const { buyers, products, sales, ads, activeVip, purchaseAccounts } = report.data;
   const coinSales = sales.filter(item => item.coins > 0);
   const vipSales = sales.filter(item => !item.coins);

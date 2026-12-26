@@ -12,7 +12,8 @@ export function ProtectedRoute() {
 
   useEffect(() => {
     if (!session) return undefined;
-    const payload = readExpiry(session.accessToken);
+    const { accessToken } = session;
+    const payload = readExpiry(accessToken);
     if (!payload) {
       dispatch(sessionExpired());
       return undefined;
@@ -21,7 +22,17 @@ export function ProtectedRoute() {
       () => dispatch(sessionExpired()),
       Math.max(0, payload * 1000 - Date.now()),
     );
-    return () => window.clearTimeout(timer);
+    // Recheck immediately when a suspended browser tab resumes.
+    function checkExpiry() {
+      if (isTokenExpired(accessToken)) dispatch(sessionExpired());
+    }
+    document.addEventListener('visibilitychange', checkExpiry);
+    window.addEventListener('pageshow', checkExpiry);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', checkExpiry);
+      window.removeEventListener('pageshow', checkExpiry);
+    };
   }, [dispatch, session]);
 
   if (!activeSession) return <Navigate to="/login" replace />;
@@ -39,4 +50,10 @@ function readExpiry(token: string): number | null {
   } catch {
     return null;
   }
+}
+
+// Keep direct navigation consistent with the server's super-admin permissions.
+export function SuperAdminRoute() {
+  const role = useAppSelector(state => state.auth.session?.admin.role);
+  return role === 'super_admin' ? <Outlet /> : <Navigate to="/" replace />;
 }

@@ -52,6 +52,7 @@ interface Report<T> {
 // Load one aggregate report and cancel requests when filters change.
 export function useAnalytics<T>(path: string, range: string, page = 1) {
   const url = '/admin/analytics/' + path + '?' + range + '&limit=10&page=' + page;
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Report<T>>();
 
   // Only publish responses for the active report.
@@ -72,9 +73,15 @@ export function useAnalytics<T>(path: string, range: string, page = 1) {
 
     void loadReport();
     return () => controller.abort();
-  }, [url]);
+  }, [url, attempt]);
 
-  return result?.url === url ? result : undefined;
+  // Fetch only this report again, keeping the surrounding filters and pages.
+  function retry() {
+    setResult(undefined);
+    setAttempt(value => value + 1);
+  }
+
+  return result?.url === url ? { ...result, retry } : undefined;
 }
 
 export { percentage } from './reportValues';

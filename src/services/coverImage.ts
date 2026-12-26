@@ -15,7 +15,10 @@ export async function validCover(file?: File | null, featured = false) {
 
 // Import external covers through the same validated file endpoint.
 export async function importCover(url: string) {
-  const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+  const source = new URL(url);
+  if (source.username || source.password ||
+    (source.protocol !== 'https:' && !(import.meta.env.DEV && source.protocol === 'http:'))) throw new Error();
+  const response = await fetch(source, { redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
   if (!response.ok || Number(response.headers.get('Content-Length')) > 5 * 1024 * 1024) throw new Error();
   const blob = await response.blob();
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) throw new Error();

@@ -1,3 +1,4 @@
+import { SectionBoundary } from './components/ui/SectionBoundary';
 import { RewardsPage } from './pages/RewardsPage';
 import { SupportPage } from './pages/SupportPage';
 import { DramasPage } from './pages/DramasPage';
@@ -5,7 +6,7 @@ import { DramaEditorPage } from './pages/DramaEditorPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { ProtectedRoute, SuperAdminRoute } from './components/auth/ProtectedRoute';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { SessionExpiryListener } from './components/layout/SessionExpiryListener';
 import { LoginPage } from './pages/LoginPage';
@@ -17,11 +18,10 @@ export function AppRouter() {
     <>
       <SessionExpiryListener />
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<SectionBoundary label="sign in"><LoginPage /></SectionBoundary>} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
-            <Route path="earnings" element={<DashboardPage earnings />} />
             <Route path="dramas" element={<DramasPage />} />
             <Route path="dramas/new" element={<DramaEditorPage />} />
             <Route path="dramas/:dramaId/analytics" element={<DashboardPage />} />
@@ -29,8 +29,11 @@ export function AppRouter() {
             <Route path="dramas/:dramaId/episodes" element={<EpisodesPage />} />
             <Route path="dramas/:dramaId/episodes/new" element={<EpisodesPage upload />} />
             <Route path="dramas/:dramaId/episodes/:episodeId/edit" element={<EpisodesPage upload />} />
-            <Route path="rewards" element={<RewardsPage />} />
-            <Route path="support" element={<SupportPage />} />
+            <Route element={<SuperAdminRoute />}>
+              <Route path="earnings" element={<DashboardPage earnings />} />
+              <Route path="rewards" element={<RewardsPage />} />
+              <Route path="support" element={<SupportPage />} />
+            </Route>
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

@@ -1,3 +1,4 @@
+import { ReadError } from './ui/SectionBoundary';
 import { useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
 import { useAnalytics } from '../services/analytics';
@@ -47,7 +48,7 @@ function AdTable({ query, page, change, select }: {
 }) {
   const report = useAnalytics<{ items: AdRow[]; total: number }>('earnings/ads', query, page);
   if (!report) return <p role="status">Loading ad reports...</p>;
-  if (!report.data) return <p role="alert">{report.error}</p>;
+  if (!report.data) return <ReadError message={report.error} retry={report.retry} />;
   const { items, total } = report.data;
   if (!total) return <p>No catalogue entries yet.</p>;
   const pages = Math.ceil(total / 10);
@@ -109,7 +110,7 @@ function AdEntry({ target, range, cancel, complete }: {
         min={dates.get('from')!} max={through} required /></label>
       <label>Ad revenue (INR)<input className="control mt-1" type="number" step="0.01" name="amount" required /></label>
       <label>Impressions<input className="control mt-1" type="number" min="0" step="1" name="impressions" required /></label>
-      <button className="rounded-xl bg-primary px-4 py-3 text-white">Save daily total</button>
+      <button className="rounded-xl bg-primary px-4 py-3 text-white">{busy ? 'Saving...' : 'Save daily total'}</button>
       <button type="button" className="secondary" onClick={cancel}>Cancel</button>
     </fieldset>
     {error && <p role="alert">{error}</p>}
