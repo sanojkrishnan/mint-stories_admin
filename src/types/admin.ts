@@ -7,7 +7,8 @@ export interface AdminUser {
 }
 
 export interface AdminSession {
-  accessToken: string;
+  csrfToken: string;
+  expiresAt: number;
   admin: AdminUser;
 }
 

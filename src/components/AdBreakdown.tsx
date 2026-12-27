@@ -1,3 +1,4 @@
+import { PageControls } from './Pagination';
 import { ReadError } from './ui/SectionBoundary';
 import { useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
@@ -67,11 +68,9 @@ function AdTable({ query, page, change, select }: {
         </tr>)}</tbody>
       </table>
     </div>
-    {pages > 1 && <div className="flex items-center justify-end gap-4 text-sm">
-      <button className="secondary" disabled={page === 1} onClick={() => change(page - 1)}>Previous</button>
-      {page} / {pages}
-      <button className="secondary" disabled={page >= pages} onClick={() => change(page + 1)}>Next</button>
-    </div>}
+    {report.error && <ReadError message={report.error} retry={report.retry} />}
+    <PageControls page={report.page} requested={page} change={change}
+      loading={report.loading} pages={pages} total={total} />
   </>;
 }
 

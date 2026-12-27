@@ -10,7 +10,7 @@ export function usePageNumber() {
   function setPage(next: number, replace = false) {
     const updated = new URLSearchParams(params);
     updated.set('page', String(next));
-    setParams(updated, { replace });
+    setParams(updated, { replace, preventScrollReset: true });
   }
 
   return { page, setPage };

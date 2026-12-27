@@ -6,6 +6,11 @@ import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
 import { store } from './app/store'
 
+import { restoreSession } from './features/auth/authSlice'
+
+// Start outside StrictMode so a page reload makes exactly one session request.
+void store.dispatch(restoreSession())
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>

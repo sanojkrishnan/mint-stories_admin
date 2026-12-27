@@ -1,3 +1,4 @@
+import { useDisplayedPage } from '../services/useDisplayedPage';
 import { Pagination } from '../components/Pagination';
 import { usePageNumber } from '../services/usePageNumber';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -20,16 +21,17 @@ export function EpisodesPage({ upload = false }: { upload?: boolean }) {
   }, { skip: !!episodeId });
   const selectedRecord = catalogueApi.useGetEpisodeByIdQuery(episodeId ?? '', { skip: !episodeId });
   const path = '/dramas/' + dramaId + '/episodes';
-  const error = drama.error || records.error || selectedRecord.error;
+  const displayed = useDisplayedPage(JSON.stringify([dramaId, upload, episodeId]), records.currentData);
+  const error = drama.error || (!displayed && records.error) || selectedRecord.error;
   if (error) return <InlineNotice>{catalogueError(error)} <button type="button" className="underline" onClick={() => {
     if (drama.error) void drama.refetch();
     if (selectedRecord.error) void selectedRecord.refetch();
     if (records.error) void records.refetch();
   }}>Retry</button>  <Link to="/dramas">Back to dramas</Link></InlineNotice>;
   const selected = selectedRecord.currentData;
-  if (!drama.currentData || (episodeId ? !selected : !records.currentData)) return <LoadingState />;
+  if (!drama.currentData || (episodeId ? !selected : !displayed)) return <LoadingState />;
   if (selected && selected.dramaId !== dramaId) return <InlineNotice>Episode not found.</InlineNotice>;
-  const episodes = records.currentData?.items ?? [];
+  const episodes = displayed?.items ?? [];
 
   // Offer replacement for existing episodes, including previously failed uploads.
   function renderEpisode(item: Episode) {
@@ -68,7 +70,8 @@ export function EpisodesPage({ upload = false }: { upload?: boolean }) {
           {episodes.length ? episodes.map(renderEpisode) : <li className="p-6">Add your first episode to upload a video.</li>}
         </ul>
       )}
-      {!upload && records.currentData && <Pagination {...records.currentData} />}
+      {displayed && records.error && <InlineNotice>{catalogueError(records.error)} <button onClick={records.refetch}>Retry</button></InlineNotice>}
+      {!upload && displayed && <Pagination {...displayed} loading={records.isFetching && !records.currentData} />}
     </>
   );
 }

@@ -8,23 +8,22 @@ import { isTokenExpired } from '../../services/tokenStorage';
 export function ProtectedRoute() {
   const dispatch = useAppDispatch();
   const session = useAppSelector((state) => state.auth.session);
-  const activeSession = Boolean(session && !isTokenExpired(session.accessToken));
+  const activeSession = Boolean(session && !isTokenExpired(session.expiresAt));
 
   useEffect(() => {
     if (!session) return undefined;
-    const { accessToken } = session;
-    const payload = readExpiry(accessToken);
-    if (!payload) {
+    const { expiresAt } = session;
+    if (isTokenExpired(expiresAt)) {
       dispatch(sessionExpired());
       return undefined;
     }
     const timer = window.setTimeout(
       () => dispatch(sessionExpired()),
-      Math.max(0, payload * 1000 - Date.now()),
+      Math.max(0, expiresAt - Date.now()),
     );
     // Recheck immediately when a suspended browser tab resumes.
     function checkExpiry() {
-      if (isTokenExpired(accessToken)) dispatch(sessionExpired());
+      if (isTokenExpired(expiresAt)) dispatch(sessionExpired());
     }
     document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('pageshow', checkExpiry);
@@ -37,19 +36,6 @@ export function ProtectedRoute() {
 
   if (!activeSession) return <Navigate to="/login" replace />;
   return <Outlet />;
-}
-
-/** Reads a numeric expiry claim for scheduling the proactive logout timer. */
-function readExpiry(token: string): number | null {
-  try {
-    const encodedPayload = token.split('.')[1];
-    if (!encodedPayload) return null;
-    const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(window.atob(base64)) as { exp?: number };
-    return payload.exp || null;
-  } catch {
-    return null;
-  }
 }
 
 // Keep direct navigation consistent with the server's super-admin permissions.

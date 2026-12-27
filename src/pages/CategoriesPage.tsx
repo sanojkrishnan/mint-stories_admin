@@ -1,4 +1,5 @@
-﻿import { Pagination } from '../components/Pagination';
+import { useDisplayedPage } from '../services/useDisplayedPage';
+import { Pagination } from '../components/Pagination';
 import { usePageNumber } from '../services/usePageNumber';
 import { useState } from 'react';
 import { Field, Form, Formik } from 'formik';
@@ -57,7 +58,7 @@ function CategoryEditor({ category, onDismiss }: { category?: Category; onDismis
 export function CategoriesPage() {
   const { page } = usePageNumber();
   const categories = catalogueApi.useGetCategoryPageQuery(page);
-  const [saveCategory, toggle] = catalogueApi.useSaveCategoryMutation();
+  const displayed = useDisplayedPage('categories', categories.currentData);
   const [deleteCategory, deletion] = catalogueApi.useDeleteCategoryMutation();
   const [editor, setEditor] = useState<Category | 'new'>();
   const [target, setTarget] = useState<Category>();
@@ -75,13 +76,7 @@ export function CategoriesPage() {
 
   /** Render one category with its sort position and actions. */
   function renderCategory(category: Category) {
-    const { _id, name, slug, isActive, sortOrder } = category;
-
-    /** Change visibility without overwriting other category fields. */
-    function toggleActive() {
-      void saveCategory({ id: _id, values: { isActive: !isActive } });
-    }
-
+    const { _id, name, slug, sortOrder } = category;
     return (
       <li key={_id} className="flex flex-wrap items-center gap-3 p-4">
         <span className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-bold" aria-label={`Order ${sortOrder}`}>{sortOrder}</span>
@@ -89,11 +84,7 @@ export function CategoriesPage() {
           <h2 className="font-semibold">{name}</h2>
           <p className="text-sm text-ink/70">{slug}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={isActive} aria-label={`Active: ${name}`} className="size-4 accent-primary"
-            disabled={toggle.isLoading || categories.isFetching} onChange={toggleActive} />
-          {isActive ? 'Active' : 'Inactive'}
-        </label>
+        <CategoryVisibility category={category} />
         <div className="flex gap-2">
           <button className="secondary"
             // Open the selected category.
@@ -112,16 +103,15 @@ export function CategoriesPage() {
         action={<PrimaryButton
           // Open an empty category editor.
           onClick={() => setEditor('new')}>New category</PrimaryButton>} />
-      {categories.isFetching && !categories.currentData && <LoadingState />}
+      {categories.isFetching && !displayed && <LoadingState />}
       {categories.error && <InlineNotice>{catalogueError(categories.error)} <button className="underline" onClick={categories.refetch}>Retry</button></InlineNotice>}
-      {toggle.error && <InlineNotice>{catalogueError(toggle.error)}</InlineNotice>}
-      {categories.currentData && (
+      {displayed && (
         <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/15">
-          {categories.currentData.items.length === 0 && <li className="p-6">No categories yet.</li>}
-          {categories.currentData.items.map(renderCategory)}
+          {displayed.items.length === 0 && <li className="p-6">No categories yet.</li>}
+          {displayed.items.map(renderCategory)}
         </ul>
       )}
-      {categories.currentData && <Pagination {...categories.currentData} />}
+      {displayed && <Pagination {...displayed} loading={categories.isFetching && !categories.currentData} />}
       {editor && <CategoryEditor category={editor === 'new' ? undefined : editor}
         // Return to the category list.
         onDismiss={() => setEditor(undefined)} />}
@@ -129,4 +119,16 @@ export function CategoriesPage() {
         error={deletion.error && catalogueError(deletion.error)} onConfirm={confirmDeletion} />}
     </>
   );
+}
+
+// Keep each row's pending change and any error local to its checkbox.
+function CategoryVisibility({ category }: { category: Category }) {
+  const [save, change] = catalogueApi.useSaveCategoryMutation();
+  const { _id, name, isActive } = category;
+  return <label className="flex items-center gap-2 text-sm">
+    <input type="checkbox" checked={isActive} aria-label={'Active: ' + name} className="size-4 accent-primary"
+      disabled={change.isLoading} onChange={() => void save({ id: _id, values: { isActive: !isActive } })} />
+    {change.isLoading ? 'Saving...' : isActive ? 'Active' : 'Inactive'}
+    {change.error && <InlineNotice>{catalogueError(change.error)}</InlineNotice>}
+  </label>;
 }

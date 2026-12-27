@@ -1,6 +1,6 @@
 import { ReadError, SectionBoundary } from '../components/ui/SectionBoundary';
 import { LoadingState } from '../components/ui/LoadingState';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
 
 type Task = { builtin?: string; _id: string; title: string; kind: string; coins: number; active: boolean };
@@ -15,11 +15,13 @@ export function RewardsPage() {
   const [readFailed, setReadFailed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const latestRead = useRef(0);
 
   // Reload the queue after each confirmed change.
-  async function update(path = '', body?: object, method = 'POST') {
-    setBusy(true);
+  async function update(path = '', body?: object, method = 'POST', key = path) {
+    if (busy.has(key)) return false;
+    setBusy(previous => new Set(previous).add(key));
     setSaved(false);
     setReadFailed(false);
     setError('');
@@ -27,7 +29,10 @@ export function RewardsPage() {
     try {
       if (path) await apiRequest('/admin/rewards/' + path, { method, body: JSON.stringify(body) });
       committed = !!path;
-      setData(await apiRequest<Dashboard>('/admin/rewards'));
+      const read = ++latestRead.current;
+      const result = await apiRequest<Dashboard>('/admin/rewards');
+      if (read !== latestRead.current) return true;
+      setData(result);
       setSaved(committed);
       return true;
     } catch (failure) {
@@ -35,7 +40,13 @@ export function RewardsPage() {
       setError(committed ? 'Changes saved. Refresh to see the updated rewards.'
         : failure instanceof Error ? failure.message : 'Unable to load rewards.');
       return committed;
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(previous => {
+        const remaining = new Set(previous);
+        remaining.delete(key);
+        return remaining;
+      });
+    }
   }
 
   // Load offers on first visit.
@@ -61,9 +72,9 @@ export function RewardsPage() {
     <h1 className="flex items-center gap-3 text-3xl font-bold">
       <img src="/mint-coin.svg" className="size-11" alt="" />Mint Coin rewards
     </h1>
-    {busy && <p role="status">Updating rewards...</p>}
+    {busy.has('') && <p role="status">Updating rewards...</p>}
     {error && (readFailed ? <ReadError message={error} retry={() => void update()} /> : <p role="alert">{error}</p>)}
-    {saved && <p role="status" className="sticky top-2 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
+    {saved && <p role="status" className="fixed right-5 bottom-5 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
     <SectionBoundary label="reward settings"><RewardSettings data={data} busy={busy} update={update} /></SectionBoundary>
     <h2 className="text-xl font-bold">One-time tasks</h2>
     <form onSubmit={publish} className="flex flex-wrap gap-3 rounded-2xl bg-primary/10 p-5">
@@ -73,7 +84,7 @@ export function RewardsPage() {
       </select>
       <input className={field} name="url" type="url" placeholder="HTTPS link for link tasks" />
       <input className={field + ' w-32'} name="coins" type="number" placeholder="Mint Coins" min={1} max={1000000} required />
-      <button className={button} disabled={busy}>Publish task</button>
+      <button className={button} disabled={busy.has('tasks')}>Publish task</button>
     </form>
     <h2 className="text-xl font-bold">Tasks</h2>
     <p>Built-in rewards are always available. You can change their Mint Coin amounts.</p>
@@ -85,9 +96,9 @@ export function RewardsPage() {
       <span className="flex-1">{task.title} ({task.builtin ? 'Built-in' : task.kind})</span>
       <label className="flex items-center gap-2"><img src="/mint-coin.svg" className="size-6" alt="" />Mint Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}
         type="number" min={1} max={1000000} required /></label>
-      <button className={button} disabled={busy}>Save</button>
-      {!task.builtin && <button type="button" disabled={busy} className={field}
-        onClick={() => update('tasks/' + task._id, { active: !task.active }, 'PATCH')}>{task.active ? 'Pause' : 'Resume'}</button>}
+      <button className={button} disabled={busy.has('tasks/' + task._id)}>Save</button>
+      {!task.builtin && <button type="button" disabled={busy.has('active/' + task._id)} className={field + ' disabled:opacity-50'}
+        onClick={() => update('tasks/' + task._id, { active: !task.active }, 'PATCH', 'active/' + task._id)}>{task.active ? 'Pause' : 'Resume'}</button>}
     </form>)}
   </section>;
 }

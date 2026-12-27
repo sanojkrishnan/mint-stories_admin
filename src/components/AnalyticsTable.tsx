@@ -1,3 +1,4 @@
+import { PageControls } from './Pagination';
 import { ReadError } from './ui/SectionBoundary';
 import { duration } from '../services/reportValues';
 import { useState } from 'react';
@@ -72,16 +73,6 @@ export function AnalyticsTable({ title, path, range, selected, onSelect }: Table
     );
   }
 
-  // Navigate to the previous results.
-  function previousPage() {
-    setPage(page - 1);
-  }
-
-  // Navigate to the next results.
-  function nextPage() {
-    setPage(page + 1);
-  }
-
   return (
     <section className="min-w-0 rounded-2xl border border-ink/10 p-5">
       <h2 className="text-lg font-bold">{title}</h2>
@@ -112,13 +103,8 @@ export function AnalyticsTable({ title, path, range, selected, onSelect }: Table
           </table>
         </div>
       )}
-      {report?.data && report.data.total > 10 && (
-        <div className="mt-4 flex items-center justify-between gap-2 text-sm">
-          <button className="secondary" disabled={page === 1} onClick={previousPage}>Previous</button>
-          {page} / {Math.ceil(report.data.total / 10)}
-          <button className="secondary" disabled={page * 10 >= report.data.total} onClick={nextPage}>Next</button>
-        </div>
-      )}
+      {report?.data && <PageControls page={report.page} requested={page} change={setPage}
+        loading={report.loading} pages={Math.ceil(report.data.total / 10)} total={report.data.total} />}
     </section>
   );
 }

@@ -45,13 +45,16 @@ export interface Ranking {
 
 interface Report<T> {
   url: string;
+  scope: string;
+  page: number;
   data?: T;
   error?: string;
 }
 
 // Load one aggregate report and cancel requests when filters change.
 export function useAnalytics<T>(path: string, range: string, page = 1) {
-  const url = '/admin/analytics/' + path + '?' + range + '&limit=10&page=' + page;
+  const scope = '/admin/analytics/' + path + '?' + range;
+  const url = scope + '&limit=10&page=' + page;
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Report<T>>();
 
@@ -63,25 +66,30 @@ export function useAnalytics<T>(path: string, range: string, page = 1) {
     async function loadReport() {
       try {
         const data = await apiRequest<T>(url, { signal: controller.signal });
-        if (!controller.signal.aborted) setResult({ url, data });
+        if (!controller.signal.aborted) setResult({ url, scope, page, data });
       } catch (error) {
         if (!controller.signal.aborted) {
-          setResult({ url, error: error instanceof Error ? error.message : 'Unable to load report.' });
+          setResult(previous => ({
+            url, scope, page: previous?.scope === scope ? previous.page : page,
+            data: previous?.scope === scope ? previous.data : undefined,
+            error: error instanceof Error ? error.message : 'Unable to load report.',
+          }));
         }
       }
     }
 
     void loadReport();
     return () => controller.abort();
-  }, [url, attempt]);
+  }, [url, attempt, scope, page]);
 
   // Fetch only this report again, keeping the surrounding filters and pages.
   function retry() {
-    setResult(undefined);
+    setResult(previous => previous?.data ? { ...previous, url: '', error: undefined } : undefined);
     setAttempt(value => value + 1);
   }
 
-  return result?.url === url ? { ...result, retry } : undefined;
+  if (result?.scope !== scope || (result.url !== url && !result.data)) return undefined;
+  return { ...result, retry, loading: result.url !== url, error: result.url === url ? result.error : undefined };
 }
 
 export { percentage } from './reportValues';

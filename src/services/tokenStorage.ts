@@ -11,7 +11,7 @@ try {
 
 // Only use credentials issued during this page lifecycle.
 export function readStoredSession(): AdminSession | null {
-  if (activeSession && isTokenExpired(activeSession.accessToken)) clearStoredSession();
+  if (activeSession && isTokenExpired(activeSession.expiresAt)) clearStoredSession();
   return activeSession;
 }
 
@@ -25,13 +25,7 @@ export function clearStoredSession(): void {
   activeSession = null;
 }
 
-// Check expiry locally while the server verifies the token and admin role.
-export function isTokenExpired(token: string): boolean {
-  try {
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { exp } = JSON.parse(window.atob(base64));
-    return !Number.isFinite(exp) || exp * 1000 <= Date.now();
-  } catch {
-    return true;
-  }
+// The server still enforces the signed deadline on every request.
+export function isTokenExpired(expiresAt: number): boolean {
+  return !Number.isFinite(expiresAt) || expiresAt <= Date.now();
 }

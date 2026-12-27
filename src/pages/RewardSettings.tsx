@@ -6,7 +6,7 @@ export type Settings = Record<Queue, Rule> & {
   products: { id: string; title?: string; coins?: number; price: number }[];
   links: { _id: string; queue: Queue; url: string }[];
 };
-type Props = { data: Settings; busy: boolean; update: (path: string, body: object) => Promise<boolean> };
+type Props = { data: Settings; busy: Set<string>; update: (path: string, body: object, method?: string, key?: string) => Promise<boolean> };
 const field = 'w-full rounded-xl border border-ink/20 bg-white px-3 py-2';
 const button = 'rounded-xl bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50';
 
@@ -21,7 +21,7 @@ function QueueEditor({ data, queue, busy, update }: Props & { queue: Queue }) {
     const form = event.currentTarget;
     const values = new FormData(form);
     const urls = String(values.get('urls')).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    if (await update('queue', { queue, urls, coins: values.get('coins'), limit: values.get('limit') })) {
+    if (await update('queue', { queue, urls, coins: values.get('coins'), limit: values.get('limit') }, 'POST', 'queue/' + queue)) {
       (form.elements.namedItem('urls') as HTMLTextAreaElement).value = '';
     }
   }
@@ -37,12 +37,12 @@ function QueueEditor({ data, queue, busy, update }: Props & { queue: Queue }) {
     <label className="block">Add links in order
       <textarea className={field} rows={3} name="urls" placeholder="One HTTPS link per line" />
     </label>
-    <button className={button} disabled={busy}>Save queue</button>
+    <button className={button} disabled={busy.has('queue/' + queue)}>Save queue</button>
     <details><summary className="cursor-pointer font-semibold">Active links ({links.length})</summary>
       <ol className="max-h-64 list-decimal overflow-auto pl-6">
         {links.map(link => <li key={link._id} className="break-all border-b border-ink/10 py-2">
-          {link.url} <button className="font-bold text-primary" type="button" disabled={busy}
-            onClick={() => update('remove-link', { id: link._id })}>Remove</button>
+          {link.url} <button className="font-bold text-primary disabled:opacity-50" type="button" disabled={busy.has('link/' + link._id)}
+            onClick={() => update('remove-link', { id: link._id }, 'POST', 'link/' + link._id)}>Remove</button>
         </li>)}
       </ol>
     </details>
@@ -71,7 +71,7 @@ export function RewardSettings(props: Props) {
           <input className={field} name={item.id} type="number" min={1} max={1000000} defaultValue={item.price} required />
         </label>)}
       </div>
-      <button className={button} disabled={props.busy}>Save prices</button>
+      <button className={button} disabled={props.busy.has('prices')}>Save prices</button>
     </form>
   </>;
 }

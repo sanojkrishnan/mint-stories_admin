@@ -1,4 +1,7 @@
-import { SectionBoundary } from './components/ui/SectionBoundary';
+import { useAppDispatch, useAppSelector } from './app/hooks';
+import { restoreSession } from './features/auth/authSlice';
+import { LoadingState } from './components/ui/LoadingState';
+import { ReadError, SectionBoundary } from './components/ui/SectionBoundary';
 import { RewardsPage } from './pages/RewardsPage';
 import { SupportPage } from './pages/SupportPage';
 import { DramasPage } from './pages/DramasPage';
@@ -14,6 +17,11 @@ import { EpisodesPage } from './pages/EpisodesPage';
 
 /** Defines public login and authenticated admin application routes. */
 export function AppRouter() {
+  const dispatch = useAppDispatch();
+  const status = useAppSelector(state => state.auth.status);
+  if (status === 'restoring') return <LoadingState />;
+  if (status === 'unavailable') return <ReadError message="Could not check your admin session."
+    retry={() => void dispatch(restoreSession())} />;
   return (
     <>
       <SessionExpiryListener />

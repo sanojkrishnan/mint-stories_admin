@@ -31,7 +31,8 @@ const sessionReads = new WeakMap<object, Map<string, Promise<unknown>>>();
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = readStoredSession();
   const login = path === '/admin/login';
-  if (!login && !session) throw new ApiClientError('Sign in again.', 401);
+  const restoring = path === '/admin/session' && !init.method;
+  if (!login && !restoring && !session) throw new ApiClientError('Sign in again.', 401);
   if (!session || login) return sendRequest<T>(path, init, session);
   const pendingReads = sessionReads.get(session) ?? new Map<string, Promise<unknown>>();
   if (init.method && init.method !== 'GET') pendingReads.clear();
@@ -59,7 +60,8 @@ async function sendRequest<T>(path: string, init: RequestInit, session: ReturnTy
   }
   const headers = new Headers(init.headers);
   headers.delete('Authorization');
-  if (session && path !== '/admin/login') headers.set('Authorization', `Bearer ${session.accessToken}`);
+  headers.set('X-Mint-Admin', '1');
+  if (session && path !== '/admin/login') headers.set('X-CSRF-Token', session.csrfToken);
   if (init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
@@ -75,7 +77,7 @@ async function sendRequest<T>(path: string, init: RequestInit, session: ReturnTy
   let envelope: ApiEnvelope<T>;
   try {
     response = await fetch(target, { ...init, signal, headers, redirect: 'error', cache: 'no-store',
-      credentials: 'omit', referrerPolicy: 'no-referrer' });
+      credentials: 'include', referrerPolicy: 'strict-origin' });
     envelope = await readEnvelope<T>(response);
   } catch (error) {
     if (init.signal?.aborted) throw error;
@@ -84,7 +86,7 @@ async function sendRequest<T>(path: string, init: RequestInit, session: ReturnTy
       ? ' Check the latest result before submitting again.' : ' Check your connection and retry.'), 0);
   }
   if (session !== readStoredSession()) throw new ApiClientError('Session changed.', 401);
-  if (response.status === 401 && path !== '/admin/login') {
+  if (response.status === 401 && session && path !== '/admin/login') {
     clearStoredSession();
     notifySessionExpired();
   }

@@ -1,11 +1,11 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { loginAdmin } from '../../services/authService';
+import { loginAdmin, restoreAdminSession } from '../../services/authService';
 import { clearStoredSession, readStoredSession } from '../../services/tokenStorage';
 import type { AdminSession } from '../../types/admin';
 
 interface AuthState {
   session: AdminSession | null;
-  status: 'idle' | 'loading' | 'failed';
+  status: 'restoring' | 'unavailable' | 'idle' | 'loading' | 'failed';
   error: string | null;
 }
 
@@ -14,6 +14,9 @@ const initialState: AuthState = {
   status: 'idle',
   error: null,
 };
+
+// Run once before routing, with manual retry for temporary failures.
+export const restoreSession = createAsyncThunk('auth/restore', restoreAdminSession);
 
 export const submitLogin = createAsyncThunk(
   'auth/login',
@@ -40,6 +43,12 @@ const authSlice = createSlice({
   },
   extraReducers(builder) {
     builder
+      .addCase(restoreSession.pending, state => { state.status = 'restoring'; })
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        state.session = action.payload;
+        state.status = 'idle';
+      })
+      .addCase(restoreSession.rejected, state => { state.status = 'unavailable'; })
       .addCase(submitLogin.pending, (state) => {
         state.status = 'loading';
         state.error = null;

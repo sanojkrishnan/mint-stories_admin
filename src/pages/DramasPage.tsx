@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+import { useDisplayedPage } from '../services/useDisplayedPage';
+import { useState } from 'react';
 import { Pagination } from '../components/Pagination';
 import { usePageNumber } from '../services/usePageNumber';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -67,7 +68,8 @@ export function DramasPage() {
     );
   }
 
-  const matches = dramas.currentData?.items;
+  const displayed = useDisplayedPage(JSON.stringify([search, status]), dramas.currentData);
+  const matches = displayed?.items;
   return (
     <>
       <PageHeading title="Dramas" description="Manage titles, categories and publication status."
@@ -93,7 +95,7 @@ export function DramasPage() {
           {matches.map(renderDrama)}
         </ul>
       )}
-      {dramas.currentData && <Pagination {...dramas.currentData} />}
+      {displayed && <Pagination {...displayed} loading={dramas.isFetching && !dramas.currentData} />}
       {target && <DeleteDialog name={target.title} busy={deletion.isLoading} onDismiss={dismissDeletion}
         error={deletion.error && catalogueError(deletion.error)} onConfirm={confirmDeletion} />}
     </>
