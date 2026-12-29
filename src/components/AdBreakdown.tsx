@@ -1,22 +1,20 @@
-import { PageControls } from './Pagination';
+import { uniqueRows } from '../services/uniqueRows';
+import { InfiniteScroll } from './InfiniteScroll';
+import { reportApi } from '../services/reportApi';
+import { catalogueError } from '../services/catalogueApi';
 import { ReadError } from './ui/SectionBoundary';
 import { useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
-import { useAnalytics } from '../services/analytics';
 import { money, rangeDays, type AdRow } from '../services/earnings';
 
 type Props = { range: string; revision: number; refresh: () => void };
 type Target = { episodeId: string | null; label: string };
 
-// Preserve the selected series and page across report updates.
+// Preserve the selected series across report updates.
 export function AdBreakdown({ range, revision, refresh }: Props) {
   const [series, setSeries] = useState<AdRow>();
-  const [page, setPage] = useState(1);
-  const [episodePage, setEpisodePage] = useState(1);
   const [target, setTarget] = useState<Target>();
   const [saved, setSaved] = useState('');
-  const current = series ? episodePage : page;
-  const change = series ? setEpisodePage : setPage;
   const query = range + (series ? '&dramaId=' + series._id : '');
 
   // Return to the episode list after the server has confirmed the entry.
@@ -35,26 +33,24 @@ export function AdBreakdown({ range, revision, refresh }: Props) {
     <p className="text-sm text-ink/70">Days count dates with at least one entry. Revenue includes only the amounts entered. Select a series to review episodes or enter reconciled ad totals.</p>
     {saved && !target && <p role="status" className="font-semibold text-primary">{saved}</p>}
     {target ? <AdEntry target={target} range={range} cancel={() => setTarget(undefined)} complete={complete} /> :
-      <AdTable key={revision} query={query} page={current} change={change} select={row => {
+      <AdTable key={revision} query={query} select={row => {
         setSaved('');
         if (series) setTarget({ episodeId: row._id, label: series.title + ' / Episode ' + row.episodeNumber });
-        else { setSeries(row); setEpisodePage(1); }
+        else setSeries(row);
       }} />}
   </section>;
 }
 
 // Display confirmed zero earnings separately from missing reports.
-function AdTable({ query, page, change, select }: {
-  query: string; page: number; change: (page: number) => void; select: (row: AdRow) => void;
+function AdTable({ query, select }: {
+  query: string; select: (row: AdRow) => void;
 }) {
-  const report = useAnalytics<{ items: AdRow[]; total: number }>('earnings/ads', query, page);
-  if (!report) return <p role="status">Loading ad reports...</p>;
-  if (!report.data) return <ReadError message={report.error} retry={report.retry} />;
-  const { items, total } = report.data;
-  if (!total) return <p>No catalogue entries yet.</p>;
-  const pages = Math.ceil(total / 10);
-  return <>
-    <div className="overflow-x-auto">
+  const report = reportApi.useAdRowsInfiniteQuery('earnings/ads?' + query);
+  const items = uniqueRows(report.currentData);
+  if (!items && report.error) return <ReadError message={catalogueError(report.error)} retry={report.refetch} />;
+  if (!items) return <p role="status">Loading ad reports...</p>;
+  if (!items.length) return <p>No catalogue entries yet.</p>;
+  return <div className="max-h-[65vh] overflow-auto">
       <table className="w-full whitespace-nowrap text-right text-sm">
         <thead><tr className="text-ink/70"><th className="py-3 text-left">Title</th><th>Reported days</th>
           <th className="px-5">Impressions</th><th className="pr-5" title="Revenue per 1,000 impressions">eCPM</th><th>Ad revenue</th><th className="pl-5">Details</th></tr></thead>
@@ -67,11 +63,9 @@ function AdTable({ query, page, change, select }: {
             {row.episodeNumber ? 'Record day' : 'Episodes'}</button></td>
         </tr>)}</tbody>
       </table>
-    </div>
-    {report.error && <ReadError message={report.error} retry={report.retry} />}
-    <PageControls page={report.page} requested={page} change={change}
-      loading={report.loading} pages={pages} total={total} />
-  </>;
+      <InfiniteScroll count={items.length} total={report.currentData?.pages[0]?.total}
+        more={report.hasNextPage} loading={report.isFetching} failed={!!report.error} load={report.fetchNextPage} />
+    </div>;
 }
 
 // Reconcile a daily provider statement without estimating income from ad rewards.

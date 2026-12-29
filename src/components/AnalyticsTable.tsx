@@ -1,8 +1,10 @@
-import { PageControls } from './Pagination';
+import { uniqueRows } from '../services/uniqueRows';
+import { InfiniteScroll } from './InfiniteScroll';
+import { reportApi } from '../services/reportApi';
+import { catalogueError } from '../services/catalogueApi';
 import { ReadError } from './ui/SectionBoundary';
 import { duration } from '../services/reportValues';
-import { useState } from 'react';
-import { percentage, useAnalytics, type AudienceRow, type Ranking } from '../services/analytics';
+import { percentage, type AudienceRow } from '../services/analytics';
 
 interface TableProps {
   title: string;
@@ -12,12 +14,11 @@ interface TableProps {
   onSelect?: (item: AudienceRow) => void;
 }
 
-// Render rankings or an ordered episode funnel with a shared page control.
+// Render rankings or an ordered episode funnel with independent scrolling.
 export function AnalyticsTable({ title, path, range, selected, onSelect }: TableProps) {
-  const [page, setPage] = useState(1);
-  const report = useAnalytics<Ranking>(path, range, page);
+  const report = reportApi.useRankingsInfiniteQuery(path + '?' + range);
   const funnel = path.endsWith('/funnel');
-  const items = report?.data?.items ?? [];
+  const items = uniqueRows(report.currentData) ?? [];
   let maximum = 1;
   for (const item of items) maximum = Math.max(maximum, funnel ? item.reached : item.views);
 
@@ -81,12 +82,12 @@ export function AnalyticsTable({ title, path, range, selected, onSelect }: Table
         Reached counts viewers who watched in order from episode 1 on the same UTC day.
         Drop-off is the percentage lost from the previous step. A dash means no baseline.
       </p>}
-      <p className="mt-1 text-xs text-ink/70">Viewer-days count each viewer once per day. Expand a count for daily totals. Bars compare rows on this page.</p>
-      {!report && <p role="status">Loading…</p>}
-      {report?.error && <ReadError message={report.error} retry={report.retry} />}
-      {report?.data && !items.length && <p className="mt-4 text-sm">No activity in this period.</p>}
+      <p className="mt-1 text-xs text-ink/70">Viewer-days count each viewer once per day. Expand a count for daily totals. Bars compare rows loaded so far.</p>
+      {report.isFetching && !report.currentData && <p role="status">Loading…</p>}
+      {report.error && !report.isFetchNextPageError && <ReadError message={catalogueError(report.error)} retry={report.refetch} />}
+      {report.currentData && !items.length && <p className="mt-4 text-sm">No activity in this period.</p>}
       {items.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 max-h-[65vh] overflow-auto">
           <table className="w-full text-right text-sm tabular-nums" aria-label={title}>
             <thead className="bg-ink/5 text-xs text-ink/70">
               <tr>
@@ -101,10 +102,10 @@ export function AnalyticsTable({ title, path, range, selected, onSelect }: Table
             </thead>
             <tbody>{items.map(renderRow)}</tbody>
           </table>
+        <InfiniteScroll count={items.length} total={report.currentData?.pages[0]?.total}
+        more={report.hasNextPage} loading={report.isFetching} failed={!!report.error} load={report.fetchNextPage} />
         </div>
       )}
-      {report?.data && <PageControls page={report.page} requested={page} change={setPage}
-        loading={report.loading} pages={Math.ceil(report.data.total / 10)} total={report.data.total} />}
     </section>
   );
 }

@@ -1,6 +1,6 @@
-import { useDisplayedPage } from '../services/useDisplayedPage';
-import { Pagination } from '../components/Pagination';
-import { usePageNumber } from '../services/usePageNumber';
+import { useAdminSearch } from '../services/useAdminSearch';
+import { uniqueRows } from '../services/uniqueRows';
+import { InfiniteScroll } from '../components/InfiniteScroll';
 import { useState } from 'react';
 import { Field, Form, Formik } from 'formik';
 import * as yup from 'yup';
@@ -56,9 +56,9 @@ function CategoryEditor({ category, onDismiss }: { category?: Category; onDismis
 
 /** Lists categories with visibility controls and in-page editors. */
 export function CategoriesPage() {
-  const { page } = usePageNumber();
-  const categories = catalogueApi.useGetCategoryPageQuery(page);
-  const displayed = useDisplayedPage('categories', categories.currentData);
+  const { search, setSearch, query } = useAdminSearch();
+  const categories = catalogueApi.useGetCategoryPageInfiniteQuery(query ? '&q=' + encodeURIComponent(query) : '');
+  const matches = uniqueRows(categories.currentData);
   const [deleteCategory, deletion] = catalogueApi.useDeleteCategoryMutation();
   const [editor, setEditor] = useState<Category | 'new'>();
   const [target, setTarget] = useState<Category>();
@@ -103,15 +103,19 @@ export function CategoriesPage() {
         action={<PrimaryButton
           // Open an empty category editor.
           onClick={() => setEditor('new')}>New category</PrimaryButton>} />
-      {categories.isFetching && !displayed && <LoadingState />}
-      {categories.error && <InlineNotice>{catalogueError(categories.error)} <button className="underline" onClick={categories.refetch}>Retry</button></InlineNotice>}
-      {displayed && (
+      <input type="search" className="control mb-5" maxLength={200} value={search}
+        placeholder="Search category names and slugs" aria-label="Search categories"
+        onChange={event => setSearch(event.target.value)} />
+      {categories.isFetching && !matches && <LoadingState />}
+      {categories.error && !categories.isFetchNextPageError && <InlineNotice>{catalogueError(categories.error)} <button className="underline" onClick={() => categories.refetch()}>Retry</button></InlineNotice>}
+      {matches && (
         <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/15">
-          {displayed.items.length === 0 && <li className="p-6">No categories yet.</li>}
-          {displayed.items.map(renderCategory)}
+          {matches.length === 0 && <li className="p-6">{query ? 'No matching categories.' : 'No categories yet.'}</li>}
+          {matches.map(renderCategory)}
         </ul>
       )}
-      {displayed && <Pagination {...displayed} loading={categories.isFetching && !categories.currentData} />}
+      {matches && <InfiniteScroll count={matches.length} total={categories.currentData?.pages[0]?.total}
+        more={categories.hasNextPage} loading={categories.isFetching} failed={!!categories.error} load={categories.fetchNextPage} />}
       {editor && <CategoryEditor category={editor === 'new' ? undefined : editor}
         // Return to the category list.
         onDismiss={() => setEditor(undefined)} />}

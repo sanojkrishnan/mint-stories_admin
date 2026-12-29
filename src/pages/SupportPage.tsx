@@ -1,3 +1,4 @@
+import { InfiniteScroll } from '../components/InfiniteScroll';
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../services/apiClient';
 
@@ -53,7 +54,7 @@ export function SupportPage() {
         href={'mailto:' + encodeURIComponent(item.replyEmail).replace('%40', '@')}>{item.replyEmail}</a>}
     </article>)}
     {busy === 'initial' && <p>Loading messages...</p>}
-    {page?.next && <button disabled={busy === 'more'} onClick={() => load(page.next)}
-      className="rounded-xl bg-primary px-4 py-2 text-white">{busy === 'more' ? 'Loading...' : 'Load older messages'}</button>}
+    {page && <InfiniteScroll count={page.items.length} more={!!page.next} failed={failed}
+      loading={!!busy} load={() => load(page.next)} />}
   </section>;
 }

@@ -2,8 +2,9 @@ import { ReadError, SectionBoundary } from '../components/ui/SectionBoundary';
 import { LoadingState } from '../components/ui/LoadingState';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiRequest } from '../services/apiClient';
+import { useAdminSearch } from '../services/useAdminSearch';
 
-type Task = { builtin?: string; _id: string; title: string; kind: string; coins: number; active: boolean };
+type Task = { builtin?: string; _id: string; title: string; kind: string; url?: string; coins: number; active: boolean };
 import { RewardSettings, type Settings } from './RewardSettings';
 type Dashboard = Settings & { tasks: Task[] };
 const button = 'rounded-xl bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50';
@@ -16,7 +17,33 @@ export function RewardsPage() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<Set<string>>(new Set());
-  const latestRead = useRef(0);
+  const { search, setSearch, query } = useAdminSearch();
+  const activeQuery = useRef('');
+  const pending = useRef<AbortController | null>(null);
+  const [loadedQuery, setLoadedQuery] = useState('');
+  const searching = loadedQuery !== query;
+
+  // Refresh the current search after a write and discard superseded reads.
+  async function readDashboard(committed = false) {
+    pending.current?.abort();
+    const term = activeQuery.current;
+    const controller = new AbortController();
+    pending.current = controller;
+    try {
+      const result = await apiRequest<Dashboard>('/admin/rewards' + (term ? '?q=' + encodeURIComponent(term) : ''), { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setData(result);
+      setReadFailed(false);
+      setError('');
+      setSaved(committed);
+    } catch {
+      if (controller.signal.aborted) return;
+      setReadFailed(true);
+      setError(committed ? 'Changes saved. Refresh to see the updated rewards.' : 'Unable to load rewards.');
+    } finally {
+      if (!controller.signal.aborted) setLoadedQuery(term);
+    }
+  }
 
   // Reload the queue after each confirmed change.
   async function update(path = '', body?: object, method = 'POST', key = path) {
@@ -25,21 +52,13 @@ export function RewardsPage() {
     setSaved(false);
     setReadFailed(false);
     setError('');
-    let committed = false;
     try {
       if (path) await apiRequest('/admin/rewards/' + path, { method, body: JSON.stringify(body) });
-      committed = !!path;
-      const read = ++latestRead.current;
-      const result = await apiRequest<Dashboard>('/admin/rewards');
-      if (read !== latestRead.current) return true;
-      setData(result);
-      setSaved(committed);
+      await readDashboard(!!path);
       return true;
     } catch (failure) {
-      setReadFailed(committed || !path);
-      setError(committed ? 'Changes saved. Refresh to see the updated rewards.'
-        : failure instanceof Error ? failure.message : 'Unable to load rewards.');
-      return committed;
+      setError(failure instanceof Error ? failure.message : 'Unable to save rewards.');
+      return false;
     } finally {
       setBusy(previous => {
         const remaining = new Set(previous);
@@ -49,14 +68,12 @@ export function RewardsPage() {
     }
   }
 
-  // Load offers on first visit.
+  // Keep the editor mounted as the search changes.
   useEffect(() => {
-    const controller = new AbortController();
-    apiRequest<Dashboard>('/admin/rewards', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(() => { if (!controller.signal.aborted) setError('Unable to load rewards.'); });
-    return () => controller.abort();
-  }, []);
+    activeQuery.current = query;
+    void readDashboard();
+    return () => pending.current?.abort();
+  }, [query]);
 
   // Publish the selected task and clear only after success.
   async function publish(event: FormEvent<HTMLFormElement>) {
@@ -72,10 +89,19 @@ export function RewardsPage() {
     <h1 className="flex items-center gap-3 text-3xl font-bold">
       <img src="/mint-coin.svg" className="size-11" alt="" />Mint Coin rewards
     </h1>
+    <input type="search" className="control" maxLength={200} value={search}
+      placeholder="Search reward tasks and social links" aria-label="Search reward tasks and social links"
+      onChange={event => setSearch(event.target.value)} />
+    {searching && !busy.size && <p role="status">Searching rewards...</p>}
+    {query && !searching && !readFailed && <p role="status" className="text-sm text-ink/70">
+      {data.tasks.length || data.links.length
+        ? <><a href="#reward-tasks" className="font-semibold text-primary underline">{data.tasks.length} matching tasks</a> · {data.links.length} matching links</>
+        : 'No matching tasks or links.'}
+    </p>}
     {busy.has('') && <p role="status">Updating rewards...</p>}
     {error && (readFailed ? <ReadError message={error} retry={() => void update()} /> : <p role="alert">{error}</p>)}
     {saved && <p role="status" className="fixed right-5 bottom-5 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
-    <SectionBoundary label="reward settings"><RewardSettings data={data} busy={busy} update={update} /></SectionBoundary>
+    <SectionBoundary label="reward settings"><RewardSettings data={data} searching={!!query} busy={busy} update={update} /></SectionBoundary>
     <h2 className="text-xl font-bold">One-time tasks</h2>
     <form onSubmit={publish} className="flex flex-wrap gap-3 rounded-2xl bg-primary/10 p-5">
       <input className={field} name="title" maxLength={100} placeholder="Task instructions" required />
@@ -86,14 +112,16 @@ export function RewardsPage() {
       <input className={field + ' w-32'} name="coins" type="number" placeholder="Mint Coins" min={1} max={1000000} required />
       <button className={button} disabled={busy.has('tasks')}>Publish task</button>
     </form>
-    <h2 className="text-xl font-bold">Tasks</h2>
+    <h2 id="reward-tasks" className="text-xl font-bold">Tasks</h2>
     <p>Built-in rewards are always available. You can change their Mint Coin amounts.</p>
     {data?.tasks.map(task => <form key={task._id} className="flex flex-wrap items-center gap-3 border-b border-ink/10 pb-4"
       onSubmit={event => {
         event.preventDefault();
         void update('tasks/' + task._id, { coins: new FormData(event.currentTarget).get('coins') }, 'PATCH');
       }}>
-      <span className="flex-1">{task.title} ({task.builtin ? 'Built-in' : task.kind})</span>
+      <span className="min-w-40 flex-1 wrap-anywhere">{task.title} ({task.builtin ? 'Built-in' : task.kind})
+        {task.url && <span className="block text-sm text-ink/70">{task.url}</span>}
+      </span>
       <label className="flex items-center gap-2"><img src="/mint-coin.svg" className="size-6" alt="" />Mint Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}
         type="number" min={1} max={1000000} required /></label>
       <button className={button} disabled={busy.has('tasks/' + task._id)}>Save</button>

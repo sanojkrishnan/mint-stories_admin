@@ -6,12 +6,12 @@ export type Settings = Record<Queue, Rule> & {
   products: { id: string; title?: string; coins?: number; price: number }[];
   links: { _id: string; queue: Queue; url: string }[];
 };
-type Props = { data: Settings; busy: Set<string>; update: (path: string, body: object, method?: string, key?: string) => Promise<boolean> };
+type Props = { searching?: boolean; data: Settings; busy: Set<string>; update: (path: string, body: object, method?: string, key?: string) => Promise<boolean> };
 const field = 'w-full rounded-xl border border-ink/20 bg-white px-3 py-2';
 const button = 'rounded-xl bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50';
 
 // Keep separate daily quotas and append new destinations in the entered order.
-function QueueEditor({ data, queue, busy, update }: Props & { queue: Queue }) {
+function QueueEditor({ data, queue, busy, update, searching }: Props & { queue: Queue }) {
   const links = data.links.filter(link => link.queue === queue);
   const rule = data[queue];
 
@@ -38,7 +38,7 @@ function QueueEditor({ data, queue, busy, update }: Props & { queue: Queue }) {
       <textarea className={field} rows={3} name="urls" placeholder="One HTTPS link per line" />
     </label>
     <button className={button} disabled={busy.has('queue/' + queue)}>Save queue</button>
-    <details><summary className="cursor-pointer font-semibold">Active links ({links.length})</summary>
+    <details open={searching && links.length > 0}><summary className="cursor-pointer font-semibold">{searching ? 'Matching links' : 'Active links'} ({links.length})</summary>
       <ol className="max-h-64 list-decimal overflow-auto pl-6">
         {links.map(link => <li key={link._id} className="break-all border-b border-ink/10 py-2">
           {link.url} <button className="font-bold text-primary disabled:opacity-50" type="button" disabled={busy.has('link/' + link._id)}

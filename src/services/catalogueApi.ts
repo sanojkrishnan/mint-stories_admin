@@ -43,6 +43,14 @@ export function catalogueError(error: unknown) {
   return typeof error === 'string' ? error : 'The request failed. Please try again.';
 }
 
+const catalogueOptions = {
+  initialPageParam: 1,
+  // Follow the server page count for the current filter.
+  getNextPageParam(last: PageResult<unknown>) {
+    return last.items.length && last.page < last.pages ? last.page + 1 : undefined;
+  },
+};
+
 export const catalogueApi = createApi({
   reducerPath: 'catalogue',
   baseQuery: requestCatalogue,
@@ -50,9 +58,10 @@ export const catalogueApi = createApi({
   tagTypes: ['Categories', 'Dramas', 'Episodes'],
   // Define authenticated catalogue operations and cache dependencies.
   endpoints: (builder) => ({
-    getEpisodes: builder.query<PageResult<Episode>, { dramaId: string; page: number; latest: boolean }>({
+    getEpisodes: builder.infiniteQuery<PageResult<Episode>, { dramaId: string; latest: boolean }, number>({
+      infiniteQueryOptions: catalogueOptions,
       // Fetch only the highest number when preparing a new upload.
-      query: ({ dramaId, page, latest }) => ({
+      query: ({ queryArg: { dramaId, latest }, pageParam: page }) => ({
         path: '/admin/episodes?' + new URLSearchParams({
           dramaId, page: String(page), order: latest ? 'desc' : 'asc', limit: latest ? '1' : '20',
         }),
@@ -64,9 +73,10 @@ export const catalogueApi = createApi({
       query: id => ({ path: '/admin/episodes/' + encodeURIComponent(id) }),
       providesTags: ['Episodes'],
     }),
-    getCategoryPage: builder.query<PageResult<Category>, number>({
+    getCategoryPage: builder.infiniteQuery<PageResult<Category>, string, number>({
+      infiniteQueryOptions: catalogueOptions,
       // Leave the full category selector available in the drama editor.
-      query: page => ({ path: '/admin/categories?limit=20&page=' + page }),
+      query: ({ queryArg, pageParam }) => ({ path: '/admin/categories?limit=20&page=' + pageParam + queryArg }),
       providesTags: ['Categories'],
     }),
     uploadVideo: builder.mutation<Episode, { id: string; file: File }>({
@@ -78,9 +88,10 @@ export const catalogueApi = createApi({
       },
       invalidatesTags: ['Episodes'],
     }),
-    getDramas: builder.query<PageResult<Drama>, string>({
+    getDramas: builder.infiniteQuery<PageResult<Drama>, string, number>({
+      infiniteQueryOptions: catalogueOptions,
       // Search the entire catalogue before selecting one page.
-      query: params => ({ path: '/admin/dramas?limit=20&' + params }),
+      query: ({ queryArg, pageParam }) => ({ path: '/admin/dramas?limit=20&page=' + pageParam + '&' + queryArg }),
       providesTags: ['Dramas'],
     }),
     getDramaById: builder.query<Drama, string>({

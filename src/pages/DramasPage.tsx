@@ -1,7 +1,6 @@
-import { useDisplayedPage } from '../services/useDisplayedPage';
+import { uniqueRows } from '../services/uniqueRows';
+import { InfiniteScroll } from '../components/InfiniteScroll';
 import { useState } from 'react';
-import { Pagination } from '../components/Pagination';
-import { usePageNumber } from '../services/usePageNumber';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DramaCover } from '../components/DramaCover';
 import { catalogueApi, catalogueError } from '../services/catalogueApi';
@@ -13,14 +12,13 @@ import { PageHeading } from '../components/ui/PageHeading';
 
 // Apply filters on the server and retain them when navigating back.
 export function DramasPage() {
-  const { page } = usePageNumber();
   const [params, setParams] = useSearchParams();
   const search = params.get('q') ?? '';
   const status = params.get('status') ?? '';
-  const query = new URLSearchParams({ page: String(page) });
+  const query = new URLSearchParams();
   if (search.trim()) query.set('q', search.trim());
   if (status) query.set('status', status);
-  const dramas = catalogueApi.useGetDramasQuery(query.toString());
+  const dramas = catalogueApi.useGetDramasInfiniteQuery(query.toString());
   const [deleteDrama, deletion] = catalogueApi.useDeleteDramaMutation();
   const [target, setTarget] = useState<Drama>();
   // Return to the first page whenever a filter changes.
@@ -68,8 +66,7 @@ export function DramasPage() {
     );
   }
 
-  const displayed = useDisplayedPage(JSON.stringify([search, status]), dramas.currentData);
-  const matches = displayed?.items;
+  const matches = uniqueRows(dramas.currentData);
   return (
     <>
       <PageHeading title="Dramas" description="Manage titles, categories and publication status."
@@ -88,14 +85,15 @@ export function DramasPage() {
         </select>
       </div>
       {dramas.isFetching && !matches && <LoadingState />}
-      {dramas.error && <InlineNotice>{catalogueError(dramas.error)} <button className="underline" onClick={dramas.refetch}>Retry</button></InlineNotice>}
+      {dramas.error && !dramas.isFetchNextPageError && <InlineNotice>{catalogueError(dramas.error)} <button className="underline" onClick={() => dramas.refetch()}>Retry</button></InlineNotice>}
       {matches && (
         <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/15">
           {!matches.length && <li className="p-6">{search || status ? 'No dramas match these filters.' : 'No dramas yet.'}</li>}
           {matches.map(renderDrama)}
         </ul>
       )}
-      {displayed && <Pagination {...displayed} loading={dramas.isFetching && !dramas.currentData} />}
+      {matches && <InfiniteScroll count={matches.length} total={dramas.currentData?.pages[0]?.total}
+        more={dramas.hasNextPage} loading={dramas.isFetching} failed={!!dramas.error} load={dramas.fetchNextPage} />}
       {target && <DeleteDialog name={target.title} busy={deletion.isLoading} onDismiss={dismissDeletion}
         error={deletion.error && catalogueError(deletion.error)} onConfirm={confirmDeletion} />}
     </>

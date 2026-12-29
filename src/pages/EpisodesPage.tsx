@@ -1,6 +1,5 @@
-import { useDisplayedPage } from '../services/useDisplayedPage';
-import { Pagination } from '../components/Pagination';
-import { usePageNumber } from '../services/usePageNumber';
+import { uniqueRows } from '../services/uniqueRows';
+import { InfiniteScroll } from '../components/InfiniteScroll';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { InlineNotice } from '../components/ui/InlineNotice';
@@ -15,23 +14,22 @@ import type { Episode } from '../types/admin';
 export function EpisodesPage({ upload = false }: { upload?: boolean }) {
   const { dramaId = '', episodeId } = useParams();
   const drama = catalogueApi.useGetDramaByIdQuery(dramaId);
-  const { page } = usePageNumber();
-  const records = catalogueApi.useGetEpisodesQuery({
-    dramaId, page: upload ? 1 : page, latest: upload,
+  const records = catalogueApi.useGetEpisodesInfiniteQuery({
+    dramaId, latest: upload,
   }, { skip: !!episodeId });
   const selectedRecord = catalogueApi.useGetEpisodeByIdQuery(episodeId ?? '', { skip: !episodeId });
   const path = '/dramas/' + dramaId + '/episodes';
-  const displayed = useDisplayedPage(JSON.stringify([dramaId, upload, episodeId]), records.currentData);
-  const error = drama.error || (!displayed && records.error) || selectedRecord.error;
+  const matches = uniqueRows(records.currentData);
+  const error = drama.error || (!matches && records.error) || selectedRecord.error;
   if (error) return <InlineNotice>{catalogueError(error)} <button type="button" className="underline" onClick={() => {
     if (drama.error) void drama.refetch();
     if (selectedRecord.error) void selectedRecord.refetch();
     if (records.error) void records.refetch();
   }}>Retry</button>  <Link to="/dramas">Back to dramas</Link></InlineNotice>;
   const selected = selectedRecord.currentData;
-  if (!drama.currentData || (episodeId ? !selected : !displayed)) return <LoadingState />;
+  if (!drama.currentData || (episodeId ? !selected : !matches)) return <LoadingState />;
   if (selected && selected.dramaId !== dramaId) return <InlineNotice>Episode not found.</InlineNotice>;
-  const episodes = displayed?.items ?? [];
+  const episodes = matches ?? [];
 
   // Offer replacement for existing episodes, including previously failed uploads.
   function renderEpisode(item: Episode) {
@@ -70,8 +68,9 @@ export function EpisodesPage({ upload = false }: { upload?: boolean }) {
           {episodes.length ? episodes.map(renderEpisode) : <li className="p-6">Add your first episode to upload a video.</li>}
         </ul>
       )}
-      {displayed && records.error && <InlineNotice>{catalogueError(records.error)} <button onClick={records.refetch}>Retry</button></InlineNotice>}
-      {!upload && displayed && <Pagination {...displayed} loading={records.isFetching && !records.currentData} />}
+      {matches && records.error && !records.isFetchNextPageError && <InlineNotice>{catalogueError(records.error)} <button onClick={() => records.refetch()}>Retry</button></InlineNotice>}
+      {!upload && matches && <InfiniteScroll count={matches.length} total={records.currentData?.pages[0]?.total}
+        more={records.hasNextPage} loading={records.isFetching} failed={!!records.error} load={records.fetchNextPage} />}
     </>
   );
 }
