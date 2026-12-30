@@ -1,3 +1,4 @@
+import { RewardFrequency } from './RewardFrequency';
 import { ReadError, SectionBoundary } from '../components/ui/SectionBoundary';
 import { LoadingState } from '../components/ui/LoadingState';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -102,11 +103,11 @@ export function RewardsPage() {
     {error && (readFailed ? <ReadError message={error} retry={() => void update()} /> : <p role="alert">{error}</p>)}
     {saved && <p role="status" className="fixed right-5 bottom-5 z-10 rounded-xl bg-white p-3 shadow">{error || 'Changes saved'}</p>}
     <SectionBoundary label="reward settings"><RewardSettings data={data} searching={!!query} busy={busy} update={update} /></SectionBoundary>
-    <h2 className="text-xl font-bold">One-time tasks</h2>
+    <h2 className="text-xl font-bold">Reward tasks</h2>
     <form onSubmit={publish} className="flex flex-wrap gap-3 rounded-2xl bg-primary/10 p-5">
       <input className={field} name="title" maxLength={100} placeholder="Task instructions" required />
       <select className={field} name="kind" aria-label="Task type">
-        <option value="manual">Open link</option><option value="ad">Rewarded ad</option>
+        <option value="manual">Open link (one-time)</option><option value="ad">Rewarded ad (daily)</option>
       </select>
       <input className={field} name="url" type="url" placeholder="HTTPS link for link tasks" />
       <input className={field + ' w-32'} name="coins" type="number" placeholder="Mint Coins" min={1} max={1000000} required />
@@ -119,7 +120,11 @@ export function RewardsPage() {
         event.preventDefault();
         void update('tasks/' + task._id, { coins: new FormData(event.currentTarget).get('coins') }, 'PATCH');
       }}>
-      <span className="min-w-40 flex-1 wrap-anywhere">{task.title} ({task.builtin ? 'Built-in' : task.kind})
+      <span className="min-w-40 flex-1 wrap-anywhere"><span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">{task.title}</span>
+          <RewardFrequency daily={task.kind === 'checkin' || task.kind === 'ad'} />
+        </span>
+        <span className="text-sm text-ink/70">{task.builtin ? 'Built-in' : task.kind === 'ad' ? 'Rewarded ad' : 'Open link'}</span>
         {task.url && <span className="block text-sm text-ink/70">{task.url}</span>}
       </span>
       <label className="flex items-center gap-2"><img src="/mint-coin.svg" className="size-6" alt="" />Mint Coins <input key={task.coins} name="coins" className={field + ' w-28'} defaultValue={task.coins}

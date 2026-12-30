@@ -1,6 +1,7 @@
+import { RewardFrequency } from './RewardFrequency';
 import type { FormEvent } from 'react';
 
-type Queue = 'video' | 'follow';
+type Queue = 'video' | 'follow' | 'subscribe';
 type Rule = { coins: number; limit: number };
 export type Settings = Record<Queue, Rule> & {
   products: { id: string; title?: string; coins?: number; price: number }[];
@@ -27,11 +28,11 @@ function QueueEditor({ data, queue, busy, update, searching }: Props & { queue: 
   }
 
   return <form onSubmit={save} className="min-w-0 space-y-4 rounded-2xl border border-ink/15 p-5">
-    <h3 className="text-lg font-bold">{queue === 'video' ? 'Watch videos' : 'Follow or subscribe'}</h3>
+    <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold">{queue === 'video' ? 'Watch videos' : queue === 'subscribe' ? 'Subscribe' : 'Follow'} <RewardFrequency daily /></h3>
     <div className="grid grid-cols-2 gap-3">
       <label>Mint Coins per link<input className={field} type="number" min={1} max={1000000}
         name="coins" defaultValue={rule.coins} required /></label>
-      <label>Daily limit<input className={field} type="number" min={1} max={720}
+      <label>Daily limit<input className={field} type="number" min={1} readOnly
         name="limit" defaultValue={rule.limit} required /></label>
     </div>
     <label className="block">Add links in order
@@ -58,6 +59,7 @@ export function RewardSettings(props: Props) {
     <div className="grid gap-4 xl:grid-cols-2">
       <QueueEditor {...props} queue="video" />
       <QueueEditor {...props} queue="follow" />
+      <QueueEditor {...props} queue="subscribe" />
     </div>
     <form className="space-y-4 rounded-2xl bg-primary/5 p-5" onSubmit={event => {
       event.preventDefault();
